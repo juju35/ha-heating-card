@@ -166,7 +166,7 @@ export const roleOf = (hass, id, role) => memo(hass, `role:${id}:${role}`, () =>
 // their own (tado°); with any other integration, only a device of the area named as a valve or a thermostat counts
 // (a Zigbee motion sensor of the room is not the zone's).
 export const ZONE_PLATFORMS = new Set(["tado"]);
-export const HEATING_DEVICE = /valve|trv|thermostat|vanne|ventil|v[aá]lvula|valvola|termostat|\b(va|ru|su)0\d\b/i;
+export const HEATING_DEVICE = /valve|trv|thermostat|vanne|ventil(?!at)|v[aá]lvula|valvola|termostat|\b(va|ru|su)0\d\b/i;
 
 // The devices serving a zone besides its thermostat's own: the other devices of the thermostat's integration in its
 // area that have no climate entity of their own — tado°'s radiator valves and wall thermostat beside the zone's device

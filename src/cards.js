@@ -580,8 +580,12 @@ export class HeatingCard extends HTMLElement {
     const e = z.ent;
     if (c.show_alerts && this._st(e.window)?.state === "on") m.chips.push(this._chip("window", this._t("window_open"), "warn", e.window));
     const battery = num(e.battery);
-    if (battery != null && c.show_alerts && battery <= BATTERY_LOW) m.chips.push(this._chip("battery_low", `${this._t("battery_low")} · ${fmt(e.battery)}`, "warn", e.battery));
-    else if (battery != null && c.show_sensors) m.chips.push(this._chip("battery", fmt(e.battery), "", e.battery));
+    // The zone's other devices low on battery or offline (a tado° radiator valve): the zone itself keeps reading. With
+    // a device low too, the thermostat's own low battery joins that chip (one Low battery chip per zone).
+    const ownLow = battery != null && battery <= BATTERY_LOW;
+    this._deviceAlerts(z, m, ownLow ? e.battery : null);
+    if (ownLow && c.show_alerts && !m.batteryAlert) m.chips.push(this._chip("battery_low", `${this._t("battery_low")} · ${fmt(e.battery)}`, "warn", e.battery));
+    else if (battery != null && c.show_sensors && !(ownLow && c.show_alerts)) m.chips.push(this._chip("battery", fmt(e.battery), "", e.battery));
     if (c.show_sensors) {
       if (m.valve != null) m.chips.push(this._chip("valve", `${this._t("valve")} ${fmt(e.valve)}`, "", e.valve));
       if (m.humidity != null) m.chips.push(this._chip("humidity", `${fmtNum(this._locale(), m.humidity, 0)} %`, "", e.humidity || z.id));
@@ -600,8 +604,6 @@ export class HeatingCard extends HTMLElement {
       if (m.stove.alarm) m.chips.push(this._chip("alert", m.stove.alarm, "warn", e.stove_alarm || z.id));
       if (m.stove.pelletsLow) m.chips.push(this._chip("pellets", this._t("pellets_low"), "warn", e.pellets_low || e.pellets));
     }
-    // The zone's other devices low on battery or offline (a tado° radiator valve): the zone itself keeps reading.
-    this._deviceAlerts(z, m);
     if (c.show_alerts && m.batteryAlert) m.chips.push(this._chip("battery_low", m.batteryAlert.text, "warn", m.batteryAlert.entity, m.batteryAlert.title));
     if (c.show_alerts && m.offlineAlert) m.chips.push(this._chip("offline", m.offlineAlert.text, "warn", m.offlineAlert.entity, m.offlineAlert.title));
     if (!m.online) m.chips.push(this._chip("offline", this._t("offline"), "", z.id || z.pilots[0]));
@@ -612,7 +614,7 @@ export class HeatingCard extends HTMLElement {
   // `m.batteryAlert` / `m.offlineAlert` ({ text, title, entity }): the devices of the zone with a low battery (a
   // battery binary sensor on, a level at or under BATTERY_LOW) and those offline (a connectivity sensor off, or all
   // the entities of a device beside the thermostat unavailable), one device by its name, several by their count.
-  _deviceAlerts(z, m) {
+  _deviceAlerts(z, m, ownLow = null) {
     const h = this._hass;
     const w = z.watch || NO_WATCH;
     const low = w.battery.filter((id) => {
@@ -633,7 +635,7 @@ export class HeatingCard extends HTMLElement {
       const what = list.length === 1 ? names[0] : this._t("n_devices", { n: list.length });
       return { text: `${this._t(key)} · ${what}`, title: `${this._t(key)}: ${names.join(", ")}`, entity: list[0], n: list.length };
     };
-    m.batteryAlert = alert("battery_low", low);
+    m.batteryAlert = low.length ? alert("battery_low", ownLow ? [ownLow, ...low] : low) : null;
     m.offlineAlert = alert("offline", [...off.values()]);
   }
 
@@ -642,8 +644,10 @@ export class HeatingCard extends HTMLElement {
   _deviceLabel(z, id) {
     const full = deviceName(this._hass, id) || nameOf(this._hass, id);
     const zone = String(z.name || "").trim();
-    const rest = zone && full.toLowerCase().startsWith(zone.toLowerCase()) ? full.slice(zone.length).replace(/^[\s:·\-–—]+/, "") : "";
-    return rest || full;
+    // Only a whole word: « Bathroom Valve » loses « Bathroom », « Badezimmer Ventil » keeps its name in zone « Bad »
+    const head = zone && full.toLowerCase().startsWith(zone.toLowerCase()) ? full.slice(zone.length) : null;
+    const rest = head != null && /^[\s:·\-–—]/.test(head) ? head.replace(/^[\s:·\-–—]+/, "") : "";
+    return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : full;
   }
 
   // A stove's own readings, from its device's entities, else from its climate entity's attributes (Duepi EVO and

@@ -709,3 +709,20 @@ test("with another integration, only a valve or a thermostat of the area is the 
   const c = card({ entity: "climate.bureau_thermostat" }, hass);
   assert.match(html(c), /<span>Low battery · Radiator valve<\/span>/);
 });
+
+test("review fixes: whole-word zone prefix, fans are not valves, one Low battery chip per zone", () => {
+  // « Bad » is not a word of « Badezimmer Ventil »
+  let hass = tadoHass({ "binary_sensor.va02_battery": "on" });
+  hass.devices = { ...hass.devices, va02: { ...hass.devices.va02, name: "Officeroom valve" } };
+  assert.match(html(card({ entity: "climate.bureau_thermostat" }, hass)), /<span>Low battery · Officeroom valve<\/span>/);
+  assert.equal(hc.HEATING_DEVICE.test("Ceiling Ventilator"), false);
+  assert.equal(hc.HEATING_DEVICE.test("Ventilation unit"), false);
+  assert.equal(hc.HEATING_DEVICE.test("Heizkörper Ventil"), true);
+  // The thermostat's own low battery joins the devices' chip
+  hass = tadoHass({ "binary_sensor.va02_battery": "on" });
+  hass.entities = { ...hass.entities, "sensor.bureau_batterie": { entity_id: "sensor.bureau_batterie", device_id: "thermo_bureau", platform: "tado", translation_key: null, area_id: null } };
+  hass.states["sensor.bureau_batterie"] = { entity_id: "sensor.bureau_batterie", state: "8", attributes: { device_class: "battery", unit_of_measurement: "%" } };
+  const h = html(card({ entity: "climate.bureau_thermostat" }, hass));
+  assert.equal((h.match(/<span>Low battery/g) || []).length, 1);
+  assert.match(h, /title="Low battery: Thermostat, Radiator valve"/);
+});

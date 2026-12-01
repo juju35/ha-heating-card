@@ -126,7 +126,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     const out = [];
     if (this._st(e.window)?.state === "on") out.push(["window", this._t("window_open"), e.window, "window"]);
     const battery = numOf(this._st(e.battery));
-    if (battery != null && battery <= BATTERY_LOW) out.push(["battery_low", `${this._t("battery_low")} · ${fmtNum(this._locale(), battery, 0)} %`, e.battery, "battery"]);
+    if (battery != null && battery <= BATTERY_LOW && !m.batteryAlert) out.push(["battery_low", `${this._t("battery_low")} · ${fmtNum(this._locale(), battery, 0)} %`, e.battery, "battery"]);
     if (m.batteryAlert) out.push(["battery_low", m.batteryAlert.text, m.batteryAlert.entity, "battery", m.batteryAlert.title]);
     if (!m.online) out.push(["offline", this._t("offline"), m.z.id || m.z.pilots[0], "offline"]);
     else if (m.offlineAlert) out.push(["offline", m.offlineAlert.text, m.offlineAlert.entity, "offline", m.offlineAlert.title]);
