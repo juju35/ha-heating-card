@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0 - 2026-12-01
+
+### Features
+- **Low battery and offline devices of a zone** (#47): the zone's other devices — a tado° zone's radiator valves and wall thermostat, the devices of the thermostat's integration in its area without a climate entity of their own (with another integration, only those named as a valve or a thermostat) — are watched. A battery binary sensor on (or a level at 15 % or less) shows the amber *Low battery* chip with the device (*Low battery · Radiator valve*, *Low battery · 2 devices* with the names in the tooltip), tints the header icon amber and counts the zone in the overview's low batteries; a connectivity sensor off, or a device whose entities are all unavailable, shows *Device offline · Radiator valve* and counts the zone in the overview's devices offline, while the zone itself keeps reading. `entities: battery:` takes a list (or a binary sensor) and `entities: connectivity:` a sensor or a list, to set the devices watched by hand.
+
 ## 1.8.0 - 2026-11-24
 
 ### Features

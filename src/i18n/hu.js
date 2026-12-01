@@ -21,6 +21,7 @@ export default {
   window_open: "Nyitott ablak",
   battery_low: "Gyenge akkumulátor",
   offline: "Az eszköz offline",
+  n_devices: "{n} eszköz",
   power: "Be / ki",
   preset: "Előbeállítás",
   fan_mode: "Ventilátor mód",

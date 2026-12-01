@@ -21,6 +21,7 @@ export default {
   window_open: "Fenêtre ouverte",
   battery_low: "Batterie faible",
   offline: "Appareil hors ligne",
+  n_devices: "{n} appareils",
   power: "Marche / arrêt",
   preset: "Préréglage",
   fan_mode: "Mode de ventilation",

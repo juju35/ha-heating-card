@@ -21,6 +21,7 @@ export default {
   window_open: "Окно открыто",
   battery_low: "Низкий заряд батареи",
   offline: "Устройство не в сети",
+  n_devices: "{n} устройства",
   power: "Вкл. / выкл.",
   preset: "Предустановка",
   fan_mode: "Режим вентилятора",

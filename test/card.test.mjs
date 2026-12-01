@@ -653,3 +653,59 @@ test("the editor keeps the power sensors of the pilot wire radiators", () => {
   ed._changed({ stopPropagation() {}, detail: { value: { zone_0: { name: "Bath", pilot_wire: ["switch.r"] }, zone_1: {} } } });
   assert.deepEqual(plain(out.zones), [{ name: "Bath", pilot_wire: [{ entity: "switch.r", power: "sensor.r_power" }] }]);
 });
+
+// tado° (#47): the office zone's climate entity on the zone's device, a radiator valve and a wall thermostat beside it,
+// each with a battery binary sensor (on = low) and a connectivity binary sensor.
+const tadoHass = (states = {}) => {
+  const hass = mockHass();
+  const ent = (entity_id, device_id, state, attributes) => {
+    hass.entities[entity_id] = { entity_id, device_id, platform: "tado", translation_key: null, area_id: null };
+    hass.states[entity_id] = { entity_id, state, attributes, last_changed: "", last_updated: "" };
+  };
+  hass.entities = { ...hass.entities, "climate.bureau_thermostat": { ...hass.entities["climate.bureau_thermostat"], platform: "tado" } };
+  hass.devices = { ...hass.devices, va02: { id: "va02", name: "Office Radiator valve", model: "VA02", area_id: "office", name_by_user: null }, ru02: { id: "ru02", name: "Wall thermostat", model: "RU02", area_id: "office", name_by_user: null } };
+  hass.states = { ...hass.states };
+  ent("binary_sensor.va02_battery", "va02", "off", { device_class: "battery" });
+  ent("binary_sensor.va02_connection", "va02", "on", { device_class: "connectivity" });
+  ent("binary_sensor.ru02_battery", "ru02", "off", { device_class: "battery" });
+  ent("binary_sensor.ru02_connection", "ru02", "on", { device_class: "connectivity" });
+  for (const [id, state] of Object.entries(states)) hass.states[id] = { ...hass.states[id], state };
+  return hass;
+};
+
+test("a low battery or an offline device beside the zone's thermostat is flagged (tado°, #47)", () => {
+  let c = card({ entity: "climate.bureau_thermostat" }, tadoHass({ "binary_sensor.va02_battery": "on" }));
+  assert.match(html(c), /chip warn" data-entity="binary_sensor\.va02_battery"[^>]*title="Low battery: Radiator valve"><svg[^>]*>.*?<span>Low battery · Radiator valve<\/span>/);
+  c = card({ entity: "climate.bureau_thermostat" }, tadoHass({ "binary_sensor.va02_battery": "on", "binary_sensor.ru02_battery": "on" }));
+  assert.match(html(c), /title="Low battery: Radiator valve, Wall thermostat">.*?<span>Low battery · 2 devices<\/span>/);
+  c = card({ entity: "climate.bureau_thermostat" }, tadoHass({ "binary_sensor.va02_connection": "off" }));
+  assert.match(html(c), /<span>Device offline · Radiator valve<\/span>/);
+  // A device whose entities are all unavailable is offline too
+  c = card({ entity: "climate.bureau_thermostat" }, tadoHass({ "binary_sensor.ru02_battery": "unavailable", "binary_sensor.ru02_connection": "unavailable" }));
+  assert.match(html(c), /<span>Device offline · Wall thermostat<\/span>/);
+  c = card({ entity: "climate.bureau_thermostat" }, tadoHass());
+  assert.doesNotMatch(html(c), /Low battery|Device offline/);
+});
+
+test("the battery and connectivity sensors can be listed in the config", () => {
+  const hass = tadoHass({ "binary_sensor.va02_battery": "on", "binary_sensor.ru02_connection": "off" });
+  const c = card({ entity: "climate.bureau_thermostat", entities: { battery: ["binary_sensor.ru02_battery"], connectivity: "binary_sensor.va02_connection" } }, hass);
+  assert.doesNotMatch(html(c), /Low battery/);
+  assert.doesNotMatch(html(c), /Device offline · Wall thermostat/);
+});
+
+test("the overview counts a zone with a device low on battery or offline", () => {
+  const c = card({}, tadoHass({ "binary_sensor.va02_battery": "on", "binary_sensor.ru02_connection": "off" }), hc.HeatingOverviewCard);
+  const h = html(c);
+  assert.match(h, /title="Low battery: Office"/);
+  assert.match(h, /title="Device offline: Office"/);
+});
+
+test("with another integration, only a valve or a thermostat of the area is the zone's device", () => {
+  const hass = tadoHass({ "binary_sensor.va02_battery": "on", "binary_sensor.ru02_battery": "on" });
+  const platform = (id) => ({ ...hass.entities[id], platform: "mqtt" });
+  hass.entities = Object.fromEntries(Object.entries(hass.entities).map(([id, e]) => [id, /bureau|va02|ru02/.test(id) ? platform(id) : e]));
+  hass.devices = { ...hass.devices, ru02: { ...hass.devices.ru02, name: "Motion sensor", model: "PIR" } };
+  const c = card({ entity: "climate.bureau_thermostat" }, hass);
+  assert.match(html(c), /<span>Low battery · Radiator valve<\/span>/);
+});

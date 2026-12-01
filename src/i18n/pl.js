@@ -21,6 +21,7 @@ export default {
   window_open: "Okno otwarte",
   battery_low: "Słaba bateria",
   offline: "Urządzenie offline",
+  n_devices: "{n} urządzenia",
   power: "Wł. / wył.",
   preset: "Ustawienie",
   fan_mode: "Tryb wentylatora",

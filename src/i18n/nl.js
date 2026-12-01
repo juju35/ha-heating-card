@@ -21,6 +21,7 @@ export default {
   window_open: "Raam open",
   battery_low: "Batterij bijna leeg",
   offline: "Apparaat offline",
+  n_devices: "{n} apparaten",
   power: "Aan / uit",
   preset: "Voorinstelling",
   fan_mode: "Ventilatorstand",

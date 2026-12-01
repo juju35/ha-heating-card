@@ -21,6 +21,7 @@ export default {
   window_open: "Ventana abierta",
   battery_low: "Batería baja",
   offline: "Dispositivo sin conexión",
+  n_devices: "{n} dispositivos",
   power: "Encender / apagar",
   preset: "Preajuste",
   fan_mode: "Modo del ventilador",

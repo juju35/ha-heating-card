@@ -21,6 +21,7 @@ export default {
   window_open: "Atvērts logs",
   battery_low: "Vājš akumulators",
   offline: "Ierīce bezsaistē",
+  n_devices: "{n} ierīces",
   power: "Iesl. / izsl.",
   preset: "Iestatījums",
   fan_mode: "Ventilatora režīms",

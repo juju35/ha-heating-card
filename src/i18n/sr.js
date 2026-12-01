@@ -21,6 +21,7 @@ export default {
   window_open: "Прозор отворен",
   battery_low: "Слаба батерија",
   offline: "Уређај ван мреже",
+  n_devices: "{n} уређаја",
   power: "Укључи / искључи",
   preset: "Унапред подешено",
   fan_mode: "Режим вентилатора",

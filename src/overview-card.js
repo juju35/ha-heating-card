@@ -127,7 +127,9 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     if (this._st(e.window)?.state === "on") out.push(["window", this._t("window_open"), e.window, "window"]);
     const battery = numOf(this._st(e.battery));
     if (battery != null && battery <= BATTERY_LOW) out.push(["battery_low", `${this._t("battery_low")} · ${fmtNum(this._locale(), battery, 0)} %`, e.battery, "battery"]);
+    if (m.batteryAlert) out.push(["battery_low", m.batteryAlert.text, m.batteryAlert.entity, "battery", m.batteryAlert.title]);
     if (!m.online) out.push(["offline", this._t("offline"), m.z.id || m.z.pilots[0], "offline"]);
+    else if (m.offlineAlert) out.push(["offline", m.offlineAlert.text, m.offlineAlert.entity, "offline", m.offlineAlert.title]);
     return out;
   }
 
@@ -325,7 +327,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     const temp = m.cur != null ? `<b>${esc(this._temp(m.cur))}</b>` : "";
     const target = this._showTarget(m) ? `<small>→ ${esc(m.range ? this._targetText(m) : `${fmtNum(loc, m.target)}°`)}</small>` : "";
     const status = [m.status, m.presetText && !m.pilot ? m.presetText : ""].filter(Boolean).join(" · ");
-    const more = m.alerts.map(([ic, text, entity]) => this._chip(ic, text, "warn", entity));
+    const more = m.alerts.map(([ic, text, entity, , title]) => this._chip(ic, text, "warn", entity, title));
     // The pilot wire radiators of a zone, each in the color of its order (a zone's only radiator already sets its state).
     if (c.show_pilot_wire !== false && z.pilots.length && (z.id || z.pilots.length > 1)) {
       const icons = z.pilots.map((id) => {
