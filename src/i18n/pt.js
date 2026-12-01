@@ -21,6 +21,7 @@ export default {
   window_open: "Janela aberta",
   battery_low: "Bateria fraca",
   offline: "Dispositivo offline",
+  n_devices: "{n} dispositivos",
   power: "Ligar / desligar",
   preset: "Predefinição",
   fan_mode: "Modo da ventoinha",

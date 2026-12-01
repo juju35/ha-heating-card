@@ -162,6 +162,57 @@ export const findRole = (hass, list, role) => {
 
 export const roleOf = (hass, id, role) => memo(hass, `role:${id}:${role}`, () => findRole(hass, deviceEntities(hass, deviceOf(hass, id)), role));
 
+// The integrations whose climate entity is a zone, with the radiator valves and thermostats serving it as devices of
+// their own (tado°); with any other integration, only a device of the area named as a valve or a thermostat counts
+// (a Zigbee motion sensor of the room is not the zone's).
+export const ZONE_PLATFORMS = new Set(["tado"]);
+export const HEATING_DEVICE = /valve|trv|thermostat|vanne|ventil(?!at)|v[aá]lvula|valvola|termostat|\b(va|ru|su)0\d\b/i;
+
+// The devices serving a zone besides its thermostat's own: the other devices of the thermostat's integration in its
+// area that have no climate entity of their own — tado°'s radiator valves and wall thermostat beside the zone's device
+// (#47). A second thermostat of the area, with its climate entity, is its own zone and stays out.
+export const zoneDevices = (hass, id) =>
+  memo(hass, `zdev:${id}`, () => {
+    const own = deviceOf(hass, id);
+    const platform = hass?.entities?.[id]?.platform;
+    const area = areaIdOf(hass, id);
+    const out = own ? [own] : [];
+    if (!platform || !area) return out;
+    for (const [dev, list] of byDevice(hass)) {
+      if (dev === own || !list.some((e) => e.platform === platform)) continue;
+      if (list.some((e) => e.entity_id.startsWith("climate."))) continue;
+      const d = hass.devices?.[dev];
+      if (!ZONE_PLATFORMS.has(platform) && !HEATING_DEVICE.test(`${d?.model || ""} ${d?.name_by_user || d?.name || ""}`)) continue;
+      if (hass.devices?.[dev]?.area_id === area || list.some((e) => areaIdOf(hass, e.entity_id) === area)) out.push(dev);
+    }
+    return out;
+  });
+
+// What tells a zone's devices are low on battery or offline: the battery binary sensors (on = low) of every device of
+// the zone, the battery level sensors of the devices beside the thermostat (its own is the `battery` role), the
+// connectivity binary sensors (off = offline), and the devices beside the thermostat with their entities (all of them
+// unavailable = offline).
+export const watchOf = (hass, id) =>
+  memo(hass, `watch:${id}`, () => {
+    const battery = [];
+    const connectivity = [];
+    const devices = [];
+    zoneDevices(hass, id).forEach((dev, i) => {
+      const list = deviceEntities(hass, dev).map((e) => e.entity_id);
+      for (const eid of list) {
+        const st = hass.states[eid];
+        if (eid.startsWith("binary_sensor.") && dc("battery")(st)) battery.push(eid);
+        else if (eid.startsWith("binary_sensor.") && dc("connectivity")(st)) connectivity.push(eid);
+        else if (i > 0 && eid.startsWith("sensor.") && dc("battery")(st)) battery.push(eid);
+      }
+      if (i > 0 && list.length) devices.push({ id: dev, entities: list });
+    });
+    return { battery, connectivity, devices };
+  });
+
+// A zone without devices to watch (no thermostat).
+export const NO_WATCH = Object.freeze({ battery: [], connectivity: [], devices: [] });
+
 // A heating thermostat: a climate entity that heats and cannot cool, dry or only blow (those are air conditioners,
 // for ha-climate-air-card).
 export const isThermostat = (st) => {

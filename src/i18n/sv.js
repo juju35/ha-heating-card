@@ -21,6 +21,7 @@ export default {
   window_open: "Fönster öppet",
   battery_low: "Lågt batteri",
   offline: "Enhet offline",
+  n_devices: "{n} enheter",
   power: "På / av",
   preset: "Förinställning",
   fan_mode: "Fläktläge",

@@ -21,6 +21,7 @@ export default {
   window_open: "Fereastră deschisă",
   battery_low: "Baterie descărcată",
   offline: "Dispozitiv offline",
+  n_devices: "{n} dispozitive",
   power: "Pornire / oprire",
   preset: "Presetare",
   fan_mode: "Mod ventilator",

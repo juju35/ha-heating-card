@@ -21,6 +21,7 @@ export default {
   window_open: "Finestra aperta",
   battery_low: "Batteria scarica",
   offline: "Dispositivo offline",
+  n_devices: "{n} dispositivi",
   power: "Accendi / spegni",
   preset: "Preimpostazione",
   fan_mode: "Modalità ventola",

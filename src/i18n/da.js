@@ -21,6 +21,7 @@ export default {
   window_open: "Vindue åbent",
   battery_low: "Lavt batteri",
   offline: "Enhed offline",
+  n_devices: "{n} enheder",
   power: "Tænd / sluk",
   preset: "Forudindstilling",
   fan_mode: "Blæsertilstand",

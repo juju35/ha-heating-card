@@ -21,6 +21,7 @@ export default {
   window_open: "Otevřené okno",
   battery_low: "Slabá baterie",
   offline: "Zařízení je offline",
+  n_devices: "{n} zařízení",
   power: "Zap. / vyp.",
   preset: "Předvolba",
   fan_mode: "Režim ventilátoru",

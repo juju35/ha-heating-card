@@ -21,6 +21,7 @@ export default {
   window_open: "Okno odprto",
   battery_low: "Šibka baterija",
   offline: "Naprava ni povezana",
+  n_devices: "{n} naprave",
   power: "Vklop / izklop",
   preset: "Prednastavitev",
   fan_mode: "Način ventilatorja",

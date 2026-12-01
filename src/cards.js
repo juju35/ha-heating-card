@@ -4,7 +4,7 @@ import { svgIcon } from "./icons.js";
 import { BOOST, HEAT, IDLE, MODE_COLORS, MODE_ICONS, PILOT_COLORS } from "./colors.js";
 import { COMFORT_TAGS, PILOT_ICONS, PILOT_ORDER, pilotMode, presetIcon, presetKey } from "./presets-pilot-wire.js";
 import { BATTERY_LOW, CLIMATE_FAN_MODE, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
-import { BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, nameOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, zonesOf } from "./discovery.js";
+import { BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, nameOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
 import { SCHEDULES, fetchWeek } from "./schedules.js";
 import { art, variantOf } from "./illustrations.js";
 import { BANNER_DEVICES, BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme } from "./illustrated-header.js";
@@ -362,6 +362,16 @@ export class HeatingCard extends HTMLElement {
       if (!roleFor(role, variant)) ent[role] = over[role];
       else ent[role] = over[role] || (id ? roleOf(hass, id, role) : undefined);
     }
+    // The zone's devices to watch (battery, connection), found beside its thermostat; `entities: battery:` given as a
+    // list or as a binary sensor, and `entities: connectivity:`, replace what is found.
+    let watch = id ? watchOf(hass, id) : NO_WATCH;
+    const given = (v) => [].concat(v || []).filter((x) => typeof x === "string" && hass.states[x]);
+    if (Array.isArray(over.battery) || String(over.battery || "").startsWith("binary_sensor.")) {
+      watch = { ...watch, battery: given(over.battery) };
+      ent.battery = id ? roleOf(hass, id, "battery") : undefined;
+      if (watch.battery.includes(ent.battery)) ent.battery = undefined;
+    }
+    if (over.connectivity) watch = { ...watch, connectivity: given(over.connectivity) };
     if (z.temperature) ent.indoor_temp = z.temperature;
     if (z.humidity) ent.humidity = z.humidity;
     if (z.window) ent.window = z.window;
@@ -372,12 +382,12 @@ export class HeatingCard extends HTMLElement {
     const hidden = new Set(listOf(this._config.exclude));
     const switches = id ? deviceEntities(hass, deviceOf(hass, id)).map((e) => e.entity_id).filter((s) => s.startsWith("switch.") && !used.has(s) && !pilots.includes(s) && !hidden.has(s)) : [];
     const name = this._zoneName(z, id, pilots);
-    return { ...z, index, id, ent, pilots, switches, name, missing, schedule: z.schedule && hass.states[z.schedule] ? z.schedule : null };
+    return { ...z, index, id, ent, watch, pilots, switches, name, missing, schedule: z.schedule && hass.states[z.schedule] ? z.schedule : null };
   }
 
   // Every entity the card shows, for the render signature.
   _ids(zones) {
-    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.switches, z.schedule]).filter(Boolean);
+    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.switches, z.schedule]).filter(Boolean);
   }
 
   // ── Render loop: only when something shown changed (Home Assistant replaces a state object when it changes) ──
@@ -570,8 +580,12 @@ export class HeatingCard extends HTMLElement {
     const e = z.ent;
     if (c.show_alerts && this._st(e.window)?.state === "on") m.chips.push(this._chip("window", this._t("window_open"), "warn", e.window));
     const battery = num(e.battery);
-    if (battery != null && c.show_alerts && battery <= BATTERY_LOW) m.chips.push(this._chip("battery_low", `${this._t("battery_low")} · ${fmt(e.battery)}`, "warn", e.battery));
-    else if (battery != null && c.show_sensors) m.chips.push(this._chip("battery", fmt(e.battery), "", e.battery));
+    // The zone's other devices low on battery or offline (a tado° radiator valve): the zone itself keeps reading. With
+    // a device low too, the thermostat's own low battery joins that chip (one Low battery chip per zone).
+    const ownLow = battery != null && battery <= BATTERY_LOW;
+    this._deviceAlerts(z, m, ownLow ? e.battery : null);
+    if (ownLow && c.show_alerts && !m.batteryAlert) m.chips.push(this._chip("battery_low", `${this._t("battery_low")} · ${fmt(e.battery)}`, "warn", e.battery));
+    else if (battery != null && c.show_sensors && !(ownLow && c.show_alerts)) m.chips.push(this._chip("battery", fmt(e.battery), "", e.battery));
     if (c.show_sensors) {
       if (m.valve != null) m.chips.push(this._chip("valve", `${this._t("valve")} ${fmt(e.valve)}`, "", e.valve));
       if (m.humidity != null) m.chips.push(this._chip("humidity", `${fmtNum(this._locale(), m.humidity, 0)} %`, "", e.humidity || z.id));
@@ -590,9 +604,50 @@ export class HeatingCard extends HTMLElement {
       if (m.stove.alarm) m.chips.push(this._chip("alert", m.stove.alarm, "warn", e.stove_alarm || z.id));
       if (m.stove.pelletsLow) m.chips.push(this._chip("pellets", this._t("pellets_low"), "warn", e.pellets_low || e.pellets));
     }
+    if (c.show_alerts && m.batteryAlert) m.chips.push(this._chip("battery_low", m.batteryAlert.text, "warn", m.batteryAlert.entity, m.batteryAlert.title));
+    if (c.show_alerts && m.offlineAlert) m.chips.push(this._chip("offline", m.offlineAlert.text, "warn", m.offlineAlert.entity, m.offlineAlert.title));
     if (!m.online) m.chips.push(this._chip("offline", this._t("offline"), "", z.id || z.pilots[0]));
     m.alert = m.chips.some((x) => x.includes("chip warn"));
     return m;
+  }
+
+  // `m.batteryAlert` / `m.offlineAlert` ({ text, title, entity }): the devices of the zone with a low battery (a
+  // battery binary sensor on, a level at or under BATTERY_LOW) and those offline (a connectivity sensor off, or all
+  // the entities of a device beside the thermostat unavailable), one device by its name, several by their count.
+  _deviceAlerts(z, m, ownLow = null) {
+    const h = this._hass;
+    const w = z.watch || NO_WATCH;
+    const low = w.battery.filter((id) => {
+      const st = this._st(id);
+      if (!st || unavailable(st)) return false;
+      return id.startsWith("binary_sensor.") ? st.state === "on" : numOf(st) != null && numOf(st) <= BATTERY_LOW;
+    });
+    const off = new Map();
+    if (m.online) {
+      for (const id of w.connectivity) if (this._st(id)?.state === "off") off.set(deviceOf(h, id) || id, id);
+      for (const d of w.devices) if (!off.has(d.id) && d.entities.every((id) => this._st(id)?.state === "unavailable")) off.set(d.id, d.entities[0]);
+    }
+    const alert = (key, ids) => {
+      const byDevice = new Map(ids.map((id) => [deviceOf(h, id) || id, id]));
+      const list = [...byDevice.values()];
+      if (!list.length) return null;
+      const names = list.map((id) => this._deviceLabel(z, id));
+      const what = list.length === 1 ? names[0] : this._t("n_devices", { n: list.length });
+      return { text: `${this._t(key)} · ${what}`, title: `${this._t(key)}: ${names.join(", ")}`, entity: list[0], n: list.length };
+    };
+    m.batteryAlert = low.length ? alert("battery_low", ownLow ? [ownLow, ...low] : low) : null;
+    m.offlineAlert = alert("offline", [...off.values()]);
+  }
+
+  // A device of the zone by its name, without the zone's name in front (« Living room Radiator valve » → « Radiator
+  // valve »).
+  _deviceLabel(z, id) {
+    const full = deviceName(this._hass, id) || nameOf(this._hass, id);
+    const zone = String(z.name || "").trim();
+    // Only a whole word: « Bathroom Valve » loses « Bathroom », « Badezimmer Ventil » keeps its name in zone « Bad »
+    const head = zone && full.toLowerCase().startsWith(zone.toLowerCase()) ? full.slice(zone.length) : null;
+    const rest = head != null && /^[\s:·\-–—]/.test(head) ? head.replace(/^[\s:·\-–—]+/, "") : "";
+    return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : full;
   }
 
   // A stove's own readings, from its device's entities, else from its climate entity's attributes (Duepi EVO and
@@ -760,9 +815,9 @@ export class HeatingCard extends HTMLElement {
     return name.charAt(0).toUpperCase() + name.slice(1);
   }
 
-  _chip(icon, text, cls, entity) {
+  _chip(icon, text, cls, entity, title = text) {
     const more = entity ? ` data-entity="${esc(entity)}" role="button" tabindex="0"` : "";
-    return `<span class="chip${cls ? ` ${cls}` : ""}"${more} title="${esc(text)}">${svgIcon(icon)}<span>${esc(text)}</span></span>`;
+    return `<span class="chip${cls ? ` ${cls}` : ""}"${more} title="${esc(title)}">${svgIcon(icon)}<span>${esc(text)}</span></span>`;
   }
 
   // ── Header: the radiator badge, tinted by the home's state, the title, and the status pill on the title's line ──
