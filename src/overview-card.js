@@ -82,6 +82,8 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     const c = this._config;
     const ex = new Set(listOf(c.exclude));
     const floorOf = (area) => h.areas?.[area]?.floor_id ?? null;
+    // Zones found (no `zones`, `entity` or `pilot_wire` given), whose sensors were not set by hand.
+    const found = !(Array.isArray(c.zones) && c.zones.length) && !c.entity && !c.pilot_wire;
     let zones = zonesOf(h, c).map((z) => ({ ...z, area: z.area || areaIdOf(h, z.entity || z.pilot_wire[0]) }));
     if (ex.size) {
       zones = zones
@@ -106,7 +108,12 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       if (/^(select|switch)\./.test(id)) {
         if (home) home.pilot_wire = [...home.pilot_wire, id];
         else zones.push({ pilot_wire: [id], area, name: h.areas?.[area]?.name || nameOf(h, id), temperature: area ? areaSensor(h, area, "temperature") : undefined });
-      } else if (home && !home.entity) home.entity = id;
+      } else if (home && !home.entity) {
+        home.entity = id;
+        // A found zone's room sensor stood in for a missing thermostat: the thermostat now reads its own room
+        // temperature, a sensor set by hand winning over it (#49) only when it comes from `zones`.
+        if (found) delete home.temperature;
+      }
       else zones.push({ entity: id, pilot_wire: [], area, ...(home ? { name: nameOf(h, id) } : {}) });
     }
     const areas = listOf(c.areas);
