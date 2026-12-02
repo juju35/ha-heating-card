@@ -266,3 +266,17 @@ test("a Versatile Thermostat paused by auto start/stop reads Paused, keeps its t
   c.hass = { ...hass };
   assert.match(html(c), /<div class="tname">Office<\/div><div class="ttemp"><b>17.2 °C<\/b><\/div><div class="tsub">Off<\/div>/);
 });
+
+test("a thermostat included into a found zone reads its own room temperature, not the area's sensor (#49)", () => {
+  const hass = mockHass();
+  const id = "climate.salle_de_bain_vanne";
+  hass.states = { ...hass.states, [id]: { entity_id: id, state: "heat", attributes: { hvac_modes: ["off", "heat"], current_temperature: 19.2, temperature: 22, friendly_name: "Bathroom valve" } } };
+  hass.entities = { ...hass.entities, [id]: { entity_id: id, area_id: "bathroom", hidden: true } };
+  const c = card({ include: [id] }, hass);
+  const bath = c._zonesNow.find((z) => z.name === "Bathroom");
+  assert.equal(bath.id, id);
+  assert.equal(c._model(bath).cur, 19.2);
+  // Set by hand in `zones`, the area's sensor still wins.
+  const own = card({ zones: [{ name: "Bathroom", entity: id, temperature: "sensor.salle_de_bain_temperature" }] }, hass);
+  assert.equal(own._model(own._zonesNow[0]).cur, 21.6);
+});
