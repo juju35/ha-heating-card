@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0 - 2026-12-02
+
+### Features
+- **A room temperature sensor set by hand wins over the thermostat's** (#49): a zone's `temperature` (or `entities: indoor_temp:`) is now shown instead of the thermostat's `current_temperature` — on the card, the scale's tick, the illustrated header, the overview's tile, average and sort — while the thermostat keeps setting the target and the modes. A towel rail or a radiator valve that reads a few degrees off can show the room's real temperature. While the sensor has no value (unavailable), the thermostat's reading is shown. Zones without such an option read as before.
+
 ## 1.9.0 - 2026-12-01
 
 ### Features

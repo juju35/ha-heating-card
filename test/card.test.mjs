@@ -726,3 +726,18 @@ test("review fixes: whole-word zone prefix, fans are not valves, one Low battery
   assert.equal((h.match(/<span>Low battery/g) || []).length, 1);
   assert.match(h, /title="Low battery: Thermostat, Radiator valve"/);
 });
+
+test("a room temperature sensor set by hand wins over the thermostat's own reading (#49)", () => {
+  const hass = mockHass({ "climate.salon_thermostat": { current_temperature: 18.4 } });
+  const read = (zone) => {
+    const c = card({ zones: [{ entity: "climate.salon_thermostat", ...zone }] }, hass);
+    return c._model(c._zones()[0]).cur;
+  };
+  assert.equal(read({}), 18.4);
+  assert.equal(read({ temperature: "sensor.salle_de_bain_temperature" }), 21.6);
+  assert.equal(read({ entities: { indoor_temp: "sensor.salle_de_bain_temperature" } }), 21.6);
+  // An unavailable sensor gives the thermostat's reading back.
+  const off = mockHass({ "climate.salon_thermostat": { current_temperature: 18.4 }, "sensor.salle_de_bain_temperature": { state: "unavailable" } });
+  const c = card({ zones: [{ entity: "climate.salon_thermostat", temperature: "sensor.salle_de_bain_temperature" }] }, off);
+  assert.equal(c._model(c._zones()[0]).cur, 18.4);
+});

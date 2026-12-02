@@ -373,6 +373,9 @@ export class HeatingCard extends HTMLElement {
     }
     if (over.connectivity) watch = { ...watch, connectivity: given(over.connectivity) };
     if (z.temperature) ent.indoor_temp = z.temperature;
+    // A room temperature sensor set by hand (`temperature`, or `entities: indoor_temp:`) is read before the
+    // thermostat's own `current_temperature` (#49): a towel rail or a valve often reads a few degrees off.
+    const ownTemp = !!(z.temperature || over.indoor_temp);
     if (z.humidity) ent.humidity = z.humidity;
     if (z.window) ent.window = z.window;
     const pilots = z.pilot_wire.filter((p) => hass.states[p]);
@@ -382,7 +385,7 @@ export class HeatingCard extends HTMLElement {
     const hidden = new Set(listOf(this._config.exclude));
     const switches = id ? deviceEntities(hass, deviceOf(hass, id)).map((e) => e.entity_id).filter((s) => s.startsWith("switch.") && !used.has(s) && !pilots.includes(s) && !hidden.has(s)) : [];
     const name = this._zoneName(z, id, pilots);
-    return { ...z, index, id, ent, watch, pilots, switches, name, missing, schedule: z.schedule && hass.states[z.schedule] ? z.schedule : null };
+    return { ...z, index, id, ent, ownTemp, watch, pilots, switches, name, missing, schedule: z.schedule && hass.states[z.schedule] ? z.schedule : null };
   }
 
   // Every entity the card shows, for the render signature.
@@ -499,7 +502,8 @@ export class HeatingCard extends HTMLElement {
       m.on = m.online && (st.state !== "off" || m.paused);
       m.range = this._range(st);
       m.target = m.range ? null : this._target(st);
-      m.cur = a.current_temperature != null ? Number(a.current_temperature) : num(z.ent.indoor_temp);
+      // The room temperature: the sensor set by hand while it reads, else the thermostat's, else the one found.
+      m.cur = (z.ownTemp ? num(z.ent.indoor_temp) : null) ?? (a.current_temperature != null ? Number(a.current_temperature) : num(z.ent.indoor_temp));
       if (m.humidity == null && a.current_humidity != null) m.humidity = Number(a.current_humidity);
       m.valve = num(z.ent.valve);
       const action = a.hvac_action;
