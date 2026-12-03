@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Inactif jusqu'à {time}",
   sch_on: "Actif",
   sch_off: "Inactif",
+  sch_disabled: "Désactivé",
   sch_loading: "Chargement de la semaine…",
   sch_none: "La semaine de ce planning n'a pas pu être lue",
   sw_child_lock: "Sécurité enfant",

@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Izklopljeno do {time}",
   sch_on: "Vklopljeno",
   sch_off: "Izklopljeno",
+  sch_disabled: "Onemogočeno",
   sch_loading: "Nalaganje tedna…",
   sch_none: "Tedna tega urnika ni bilo mogoče prebrati",
   sw_child_lock: "Otroška zaščita",

@@ -243,6 +243,13 @@ export const deviceName = (hass, id) => {
 // The name shown for an entity: its device's name, else its own.
 export const nameOf = (hass, id) => deviceName(hass, id) || String(hass.states[id]?.attributes.friendly_name || id);
 
+// The first enabled (else any) Scheduler component switch whose `entities` include one of `targets`.
+export const schedulerFor = (hass, ids, targets) => {
+  const want = new Set(targets.filter(Boolean));
+  const found = ids.filter((id) => id.startsWith("switch.") && Array.isArray(hass.states[id]?.attributes?.timeslots) && (hass.states[id].attributes.entities || []).some((e) => want.has(e)));
+  return found.find((id) => hass.states[id].state === "on") || found[0];
+};
+
 // Every zone found on the instance: one per area holding heating thermostats or pilot wire radiators (its first
 // thermostat, all its pilot wire radiators, its temperature and humidity sensors when there is no thermostat, and its
 // schedule helper), in the order of the area registry; a thermostat beyond the first of its area, and entities
@@ -287,7 +294,8 @@ export const discoverZones = (hass) =>
         zone.temperature = areaSensor(hass, area, "temperature");
         zone.humidity = areaSensor(hass, area, "humidity");
       }
-      zone.schedule = inArea(area, (id) => id.startsWith("schedule."));
+      // The area's schedule helper, else a Scheduler component switch acting on the zone's thermostat or radiators (#54).
+      zone.schedule = inArea(area, (id) => id.startsWith("schedule.")) || schedulerFor(hass, ids, [zone.entity, ...pw]);
       // A second thermostat of the area gets its own zone, named after its device (not the area again).
       zones.push(zone, ...climates.slice(1).map((entity) => ({ entity, area, name: nameOf(hass, entity) })));
     }

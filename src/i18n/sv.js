@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Av till {time}",
   sch_on: "På",
   sch_off: "Av",
+  sch_disabled: "Inaktiverat",
   sch_loading: "Läser in veckan…",
   sch_none: "Veckan för detta schema kunde inte läsas",
   sw_child_lock: "Barnlås",

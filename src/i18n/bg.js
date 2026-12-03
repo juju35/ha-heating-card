@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Изключено до {time}",
   sch_on: "Включено",
   sch_off: "Изключено",
+  sch_disabled: "Деактивирано",
   sch_loading: "Зареждане на седмицата…",
   sch_none: "Седмицата на този график не можа да бъде прочетена",
   sw_child_lock: "Детска защита",

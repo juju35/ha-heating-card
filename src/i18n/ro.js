@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Inactiv până la {time}",
   sch_on: "Activ",
   sch_off: "Inactiv",
+  sch_disabled: "Dezactivat",
   sch_loading: "Se încarcă săptămâna…",
   sch_none: "Săptămâna acestui program nu a putut fi citită",
   sw_child_lock: "Blocare pentru copii",

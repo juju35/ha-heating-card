@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Slukket til {time}",
   sch_on: "Tændt",
   sch_off: "Slukket",
+  sch_disabled: "Deaktiveret",
   sch_loading: "Indlæser ugen…",
   sch_none: "Ugen for denne tidsplan kunne ikke læses",
   sw_child_lock: "Børnesikring",

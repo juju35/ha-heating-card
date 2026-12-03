@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Выключено до {time}",
   sch_on: "Включено",
   sch_off: "Выключено",
+  sch_disabled: "Отключено",
   sch_loading: "Загрузка недели…",
   sch_none: "Не удалось прочитать неделю этого расписания",
   sw_child_lock: "Защита от детей",

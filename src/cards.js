@@ -5,7 +5,7 @@ import { BOOST, HEAT, IDLE, MODE_COLORS, MODE_ICONS, PILOT_COLORS } from "./colo
 import { COMFORT_TAGS, PILOT_ICONS, PILOT_ORDER, pilotMode, presetIcon, presetKey } from "./presets-pilot-wire.js";
 import { BATTERY_LOW, CLIMATE_FAN_MODE, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
 import { BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, nameOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
-import { SCHEDULES, fetchWeek } from "./schedules.js";
+import { SCHEDULES, fetchWeek, isScheduler, schedulerWeek, weekNow } from "./schedules.js";
 import { art, variantOf } from "./illustrations.js";
 import { BANNER_DEVICES, BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme } from "./illustrated-header.js";
 import { BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, textWidth } from "./styles.js";
@@ -437,6 +437,8 @@ export class HeatingCard extends HTMLElement {
   // a newer one loads.
   _loadWeek(id) {
     const st = this._st(id);
+    // A Scheduler component switch carries its week in its attributes: nothing to fetch.
+    if (isScheduler(st)) return;
     const key = st?.last_updated || st?.last_changed || st?.state;
     const kept = SCHEDULES.get(id);
     if (kept?.key === key) {
@@ -1280,6 +1282,14 @@ export class HeatingCard extends HTMLElement {
       const sameDay = next.toDateString() === now.toDateString();
       when = sameDay ? time.format(next) : `${new Intl.DateTimeFormat(loc, { weekday: "short" }).format(next)} ${time.format(next)}`;
     }
+    // A Scheduler component switch: on means enabled; on or off then comes from its slots (#54).
+    if (isScheduler(st)) {
+      if (st.state !== "on") return { on: false, text: this._t("sch_disabled") };
+      const n = weekNow(schedulerWeek(this._hass, st), now);
+      when = "";
+      if (n.next) when = n.next.toDateString() === now.toDateString() ? time.format(n.next) : `${new Intl.DateTimeFormat(loc, { weekday: "short" }).format(n.next)} ${time.format(n.next)}`;
+      return { on: n.on, text: n.on ? (when ? this._t("sch_on_until", { time: when }) : this._t("sch_on")) : when ? this._t("sch_off_until", { time: when }) : this._t("sch_off") };
+    }
     const on = st.state === "on";
     return { on, text: on ? (when ? this._t("sch_on_until", { time: when }) : this._t("sch_on")) : when ? this._t("sch_off_until", { time: when }) : this._t("sch_off") };
   }
@@ -1293,7 +1303,8 @@ export class HeatingCard extends HTMLElement {
     const label = `${this._t("schedule")} · ${st.attributes.friendly_name || z.schedule}`;
     const closed = this._isCollapsed("schedule");
     let body = `<div class="sched-state" role="button" tabindex="0" data-entity="${esc(z.schedule)}"><span class="dot ${on ? "on" : "off"}"></span><b>${esc(state)}</b></div>`;
-    if (!closed) {
+    if (!closed && isScheduler(st)) body += this._week(schedulerWeek(this._hass, st), now, loc);
+    else if (!closed) {
       const entry = SCHEDULES.get(z.schedule);
       if (!entry || (entry.week === undefined && entry.loading)) body += `<div class="muted">${esc(this._t("sch_loading"))}</div>`;
       else if (!entry.week) body += `<div class="muted">${esc(this._t("sch_none"))}</div>`;
@@ -1309,16 +1320,22 @@ export class HeatingCard extends HTMLElement {
     const minutes = now.getHours() * 60 + now.getMinutes();
     const time = new Intl.DateTimeFormat(loc, { hour: "2-digit", minute: "2-digit" });
     const at = (min) => time.format(new Date(2024, 0, 1, Math.floor(min / 60), min % 60));
+    // Slots setting a temperature (a Scheduler component's) are shaded by it: the warmest strongest.
+    const temps = week.flat().map((s) => s[2]).filter(Number.isFinite);
+    const lo = Math.min(...temps);
+    const hi = Math.max(...temps);
+    const shade = (temp) => (Number.isFinite(temp) && hi > lo ? `;opacity:${(0.4 + (0.6 * (temp - lo)) / (hi - lo)).toFixed(2)}` : "");
+    const span = ([from, to, temp]) => `${at(from)}–${to >= 1440 ? "24:00" : at(to)}${Number.isFinite(temp) ? ` · ${this._temp(temp)}` : ""}`;
     const rows = week
       .map((slots, i) => {
         // 2024-01-01 was a Monday.
         const name = dayFmt.format(new Date(2024, 0, 1 + i));
         const t = i === today ? " today" : "";
         const blocks = slots
-          .map(([from, to]) => `<span class="slot" style="left:${((from / 1440) * 100).toFixed(2)}%;width:${(((to - from) / 1440) * 100).toFixed(2)}%" title="${esc(`${at(from)}–${to >= 1440 ? "24:00" : at(to)}`)}"></span>`)
+          .map((s) => `<span class="slot" style="left:${((s[0] / 1440) * 100).toFixed(2)}%;width:${(((s[1] - s[0]) / 1440) * 100).toFixed(2)}%${shade(s[2])}" title="${esc(span(s))}"></span>`)
           .join("");
         const nowLine = i === today ? `<span class="now" style="left:${((minutes / 1440) * 100).toFixed(2)}%"></span>` : "";
-        const desc = slots.length ? slots.map(([from, to]) => `${at(from)}–${to >= 1440 ? "24:00" : at(to)}`).join(", ") : "—";
+        const desc = slots.length ? slots.map(span).join(", ") : "—";
         return `<span class="day${t}">${esc(name)}</span><div class="track${t}" role="img" aria-label="${esc(`${name}: ${desc}`)}">${blocks}${nowLine}</div>`;
       })
       .join("");

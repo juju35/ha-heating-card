@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Wyłączony do {time}",
   sch_on: "Włączony",
   sch_off: "Wyłączony",
+  sch_disabled: "Wyłączony",
   sch_loading: "Wczytywanie tygodnia…",
   sch_none: "Nie udało się odczytać tygodnia tego harmonogramu",
   sw_child_lock: "Blokada rodzicielska",

@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Vypnuto do {time}",
   sch_on: "Zapnuto",
   sch_off: "Vypnuto",
+  sch_disabled: "Zakázáno",
   sch_loading: "Načítání týdne…",
   sch_none: "Týden tohoto rozvrhu se nepodařilo načíst",
   sw_child_lock: "Dětský zámek",

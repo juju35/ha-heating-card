@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Ki {time}-ig",
   sch_on: "Be",
   sch_off: "Ki",
+  sch_disabled: "Letiltva",
   sch_loading: "A hét betöltése…",
   sch_none: "Ennek az ütemezésnek a hetét nem sikerült beolvasni",
   sw_child_lock: "Gyerekzár",

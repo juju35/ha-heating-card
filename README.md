@@ -24,12 +24,13 @@
   <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/images/opentherm_gw.png" alt="OpenTherm Gateway" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/images/vicare.png" alt="Viessmann ViCare" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/images/mypyllant.png" alt="myVAILLANT" width="64">&nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/images/incomfort.png" alt="Intergas InComfort" width="64">
+  <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/images/incomfort.png" alt="Intergas InComfort" width="64">&nbsp;&nbsp;
+  <a href="https://github.com/nielsfaber/scheduler-component"><img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/images/scheduler.png" alt="Scheduler component" width="64"></a>
 </p>
 
 Lovelace cards for the **heating** of your home in Home Assistant, zone by zone: **thermostats** (wall thermostats, electric radiators, radiator valves), **pilot wire radiators** (comfort, eco, frost protection, off, comfort −1 / −2) and their **weekly schedules**.
 
-The cards work on top of the integrations you already use: any `climate` entity that heats (Netatmo, tado°, Zigbee2MQTT and ZHA radiator valves, Generic Thermostat, Heatzy…), any `select` entity offering pilot wire orders (Nodon, Legrand and other pilot wire modules through Zigbee2MQTT or ZHA, Heatzy…) or a `switch` relay, and Home Assistant's own `schedule` helpers. Zones are **found automatically** and grouped by area: you don't pick the entities one by one. Air conditioners, fans and purifiers are left to [ha-climate-air-card](https://github.com/juju35/ha-climate-air-card): this card only shows heating.
+The cards work on top of the integrations you already use: any `climate` entity that heats (Netatmo, tado°, Zigbee2MQTT and ZHA radiator valves, Generic Thermostat, Heatzy…), any `select` entity offering pilot wire orders (Nodon, Legrand and other pilot wire modules through Zigbee2MQTT or ZHA, Heatzy…) or a `switch` relay, Home Assistant's own `schedule` helpers and the schedules of the [Scheduler component](https://github.com/nielsfaber/scheduler-component). Zones are **found automatically** and grouped by area: you don't pick the entities one by one. Air conditioners, fans and purifiers are left to [ha-climate-air-card](https://github.com/juju35/ha-climate-air-card): this card only shows heating.
 
 [![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=juju35&repository=ha-heating-card&category=plugin)
 
@@ -48,7 +49,7 @@ The cards work on top of the integrations you already use: any `climate` entity 
 - The fan mode, swing mode and target humidity of the thermostats that have them, as dropdowns
 - **Pilot wire** radiators: one row of orders per radiator (`select` or `switch` relay), each order in its color (*−1* / *−2* stay on the icon-only buttons of comfort −1 / −2); the radiator glows on comfort and breathes on eco
 - **Stove** (pellet or wood stove, insert): drawn with its fire behind the glass (flames while it burns, embers glowing on standby), its **phase** on a line (*Off → Ignition → Burning → Cooling down*, *Standby*, or the alarm in red), its **power level** as numbered buttons (a `number` of its device), the **pellets** left as a bar (*Low pellets* alert at 10 % or below, or from its reserve sensor), and its flue gas, fan and ignitions as tiles; an alarm of the stove is an alert chip. Found from the integration and the device (Palazzetti, Fumis, Edilkamin, MCZ Maestro, Rika Firenet, Duepi EVO…) or its name, or set `illustration: stove`
-- **Weekly schedule**: the week of a `schedule` helper as seven rows of time slots, today highlighted with a pulsing "now" line, and its state (*On until 22:00*)
+- **Weekly schedule**: the week of a `schedule` helper or of a Scheduler component schedule (its slots shaded by the temperature they set, those that turn the heating off left out) as seven rows of time slots, today highlighted with a pulsing "now" line, and its state (*On until 22:00*)
 - Valve opening, battery, humidity, outdoor temperature and power chips; *Window open* and *Low battery* (15 % or less) alerts; *Low battery* and *Device offline* for the zone's other devices too — a tado° zone's radiator valves and wall thermostat (a battery binary sensor on, a connectivity sensor off, or all their entities unavailable), named in the chip (*Low battery · Radiator valve*, or *Low battery · 2 devices* with the names in the tooltip) and counted in the overview; the thermostat's other switches (child lock, window detection…) as option toggles
 - **Boilers**: a **gas boiler** (its burner's blue flame while it fires), an **oil boiler** or diesel heater (its flame and the gauge of its tank) and a **pellet boiler** (its fire and its hopper, its phases as a stove's), with their flow and return temperatures, the burner's modulation, the water pressure (*Low pressure* alert under 0.8 bar) and the fuel left (*Low fuel* alert at 15 % or below), in a *Boiler* section folded with `collapsed: [boiler]`
 - **Underfloor heating** (the water loop glowing in the floor, heat rising from it, the floor temperature as a chip) and **towel rails** (a ladder of bars and a towel, the time left of a *Boost*)
@@ -74,6 +75,7 @@ The cards work on top of the integrations you already use: any `climate` entity 
 | `select` offering pilot wire orders | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/images/zigbee2mqtt.png" alt="" width="16"> [Zigbee2MQTT](https://www.zigbee2mqtt.io/) / <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/images/zha.png" alt="" width="16"> [ZHA](https://www.home-assistant.io/integrations/zha/) pilot wire modules (Nodon SIN-4-FP-21, Legrand cable outlet…), any select whose options are pilot wire orders | Pilot wire orders, comfort / comfort −1 / comfort −2 / eco / frost protection / off |
 | `switch` | A relay on the pilot wire (with or without a diode) | The two orders set with `switch_on` / `switch_off` |
 | `schedule` | Home Assistant's <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/images/home_assistant.png" alt="" width="16"> [Schedule](https://www.home-assistant.io/integrations/schedule/) helper | Weekly plan and current state |
+| `switch.schedule_*` | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/images/scheduler.png" alt="" width="16"> [Scheduler component](https://github.com/nielsfaber/scheduler-component) by nielsfaber (Marketplace) | Weekly plan from its `weekdays`, `timeslots` and `actions` (the temperature of each slot), current state; *Disabled* when the schedule is off |
 | `sensor` | Any temperature and humidity sensor | Room temperature and humidity of a zone without thermostat |
 
 Pilot wire orders are recognized whatever the integration spells them: `comfort`, `comfort_-1`, `comfort-2`, `eco`, `frost_protection`, `off`, and French names (`Confort`, `Hors-gel`, `Arrêt`…). A Versatile Thermostat paused by its auto start/stop (target reached, it restarts on its own) reads *Paused* and keeps its target and preset, instead of *Off*; the power button and the overview's *Off* action turn it off for good. Air conditioners and heat pumps that can cool are left out (see [ha-climate-air-card](https://github.com/juju35/ha-climate-air-card)).
@@ -291,7 +293,7 @@ The `zones` option works on the overview too: its zones are then the ones shown,
 | `entity` | — | The thermostat (`climate`) |
 | `pilot_wire` | — | Pilot wire radiators: one entity or a list (`select` or `switch`). An entry may also be `{ entity, power }`, with the power sensor of the radiator's relay (YAML only, see below) |
 | `temperature` / `humidity` | The thermostat's, or the area's sensors (automatic zones) | Room temperature and humidity sensors. Set by hand, they are read before the thermostat's own room temperature and humidity (while they have a value), the thermostat still setting the target and modes — for a towel rail or a valve that reads a few degrees off |
-| `schedule` | The area's schedule helper (automatic zones) | A `schedule` helper drawn as the zone's week |
+| `schedule` | The area's schedule helper, else a Scheduler component schedule acting on the zone's thermostat or radiators (automatic zones) | A `schedule` helper, or a Scheduler component switch (`switch.schedule_*`), drawn as the zone's week |
 | `window` | The device's open-window sensor | `binary_sensor` raising the *Window open* alert |
 | `illustration` | `auto` | `dial` (round wall thermostat), `radiator`, `valve` (radiator valve), `stove` (pellet or wood stove), `floor` (underfloor heating), `towel` (towel rail), `pellet_boiler`, `gas_boiler` or `oil_boiler`; `auto` picks one from the integration, the device model and name, `radiator` for a pilot wire zone |
 | `icon` | — | An `mdi:` icon instead of the illustration |
@@ -566,6 +568,15 @@ A thermostat turned off or offline is left as it is (only `off` reaches it, as a
 ### Schedules
 
 The week is read once per state change of the schedule with `schedule.get_schedule`, else with the list of the schedule helpers created in the UI (matched by unique id or name), and shared by every card of the page. The "now" line moves every minute.
+
+A [Scheduler component](https://github.com/nielsfaber/scheduler-component) schedule (`switch.schedule_*`, the one of [scheduler-card](https://github.com/nielsfaber/scheduler-card)) is read from its attributes, nothing to fetch: its days (`daily`, `mon`…`sun`, or `workday` / `weekend` from the [Workday](https://www.home-assistant.io/integrations/workday/) sensor's days, Monday to Friday without it), its slots (a start alone lasts until the next start of the day; times relative to sunrise or sunset use today's `sun.sun`) and their actions. Slots that turn the heating off (`turn_off`, `hvac_mode: off`, the pilot wire order *off*) are left out; the others are shaded by the temperature they set, the warmest strongest, with the temperature in their tooltip. The state reads *On until …* while a slot runs, *Off until …* between slots, and *Disabled* when the schedule is switched off. In automatic zones, an area without a schedule helper takes the Scheduler schedule whose entities include its thermostat or one of its pilot wire radiators (an enabled one first).
+
+```yaml
+type: custom:heating-card
+zones:
+  - entity: climate.living_room
+    schedule: switch.schedule_living_room
+```
 
 ## Development
 

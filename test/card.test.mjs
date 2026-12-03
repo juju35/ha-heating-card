@@ -136,6 +136,51 @@ test("the weekly schedule is read with schedule.get_schedule and drawn day by da
   assert.deepEqual(plain(hc.weekOf({ monday: [{ from: "22:00:00", to: "00:00:00" }] })[0]), [[1320, 1440]]);
 });
 
+test("a Scheduler component switch is drawn as the zone's week, shaded by temperature (#54)", () => {
+  const hass = mockHass();
+  const sched = {
+    entity_id: "switch.schedule_salon",
+    state: "on",
+    attributes: {
+      friendly_name: "Living room plan",
+      weekdays: ["workday"],
+      timeslots: ["00:00:00 - 06:30:00", "06:30:00 - 08:30:00", "08:30:00 - 17:00:00", "17:00:00 - 22:00:00", "sunset+01:00:00", "23:30:00 - 00:00:00"],
+      actions: [
+        { service: "climate.set_temperature", service_data: { temperature: 17 } },
+        { service: "climate.set_temperature", service_data: { temperature: 20 } },
+        { service: "climate.turn_off" },
+        { service: "climate.set_temperature", service_data: { temperature: 21 } },
+        { service: "climate.set_hvac_mode", service_data: { hvac_mode: "off" } },
+        { service: "climate.set_temperature", service_data: { temperature: 17 } },
+      ],
+      entities: ["climate.salon_thermostat"],
+    },
+  };
+  hass.states = { ...hass.states, "switch.schedule_salon": sched };
+  const week = plain(hc.schedulerWeek(hass, sched));
+  // Monday to Friday (no Workday sensor), the turn_off and hvac_mode off slots left out.
+  assert.deepEqual(week[0], [[0, 390, 17], [390, 510, 20], [1020, 1320, 21], [1410, 1440, 17]]);
+  assert.deepEqual(week[5], []);
+  assert.equal(hc.slotMinutes("sunrise-00:30:00", { rise: 480, set: 1080 }), 450);
+  // Wednesday 18:00: on until 22:00; Wednesday 09:00: off until 17:00; Friday 23:45: on until Saturday 00:00.
+  assert.equal(hc.weekNow(week, new Date(2026, 11, 2, 18, 0)).next.getHours(), 22);
+  const off = hc.weekNow(week, new Date(2026, 11, 2, 9, 0));
+  assert.deepEqual([off.on, off.next.getHours()], [false, 17]);
+  // On Friday night the last slot ends at midnight: the weekend is empty.
+  assert.equal(hc.weekNow(week, new Date(2026, 11, 4, 23, 45)).next.getDate(), 5);
+  const c = card({ entity: "climate.salon_thermostat", schedule: "switch.schedule_salon", collapsed: [] }, hass);
+  const h = html(c);
+  assert.equal((h.match(/class="slot"/g) || []).length, 20);
+  assert.match(h, /opacity:1\.00" title="05:00 PM–10:00 PM · 21 °C"/);
+  assert.match(h, /Schedule · Living room plan/);
+  assert.ok(!hass.ws?.some?.((m) => m.service === "get_schedule" && m.target?.entity_id === "switch.schedule_salon"));
+  hass.states = { ...hass.states, "switch.schedule_salon": { ...sched, state: "off" } };
+  c.hass = { ...hass };
+  assert.match(html(c), /<b>Disabled<\/b>/);
+  // Found on its own for the zone of the thermostat it acts on, when the area has no schedule helper.
+  assert.equal(hc.schedulerFor(hass, Object.keys(hass.states), ["climate.salon_thermostat"]), "switch.schedule_salon");
+});
+
 test("the schedule section folds back when clicking elsewhere on the page", () => {
   const c = card({ entity: "climate.salon_thermostat", schedule: "schedule.salon_chauffage" });
   assert.match(html(c), /data-section="schedule" aria-expanded="false"/);

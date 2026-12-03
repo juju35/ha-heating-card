@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Off until {time}",
   sch_on: "On",
   sch_off: "Off",
+  sch_disabled: "Disabled",
   sch_loading: "Loading the week…",
   sch_none: "The week of this schedule could not be read",
   sw_child_lock: "Child lock",
