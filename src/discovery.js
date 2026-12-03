@@ -146,7 +146,9 @@ export const deviceOf = (hass, id) => hass?.entities?.[id]?.device_id;
 export const deviceEntities = (hass, deviceId) => (deviceId ? (byDevice(hass).get(deviceId) || []).filter((e) => hass.states[e.entity_id]) : []);
 export const areaIdOf = (hass, id) => {
   const e = hass?.entities?.[id];
-  return e?.area_id || (e?.device_id && hass.devices?.[e.device_id]?.area_id) || null;
+  // A child device (Home Assistant 2026.12) without an area of its own: its parent's
+  const dev = e?.device_id && hass.devices?.[e.device_id];
+  return e?.area_id || dev?.area_id || hass.devices?.[dev?.via_device_id]?.area_id || null;
 };
 export const areaName = (hass, id) => hass?.areas?.[areaIdOf(hass, id)]?.name || "";
 
