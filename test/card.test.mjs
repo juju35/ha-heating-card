@@ -614,6 +614,58 @@ test("a pilot wire radiator with a power sensor shows its draw and glows only wh
   assert.equal(on._model(on._zones()[0]).pilotHeat, true);
 });
 
+test("a thermostat with presets but none on reads Manual in its header, like the other presets (#52)", () => {
+  const hass = mockHass();
+  const t = hass.states["climate.salon_thermostat"];
+  hass.states["climate.salon_thermostat"] = { ...t, attributes: { ...t.attributes, preset_mode: "none" } };
+  const c = card({ entity: "climate.salon_thermostat" }, hass);
+  const m = c._model(c._zones()[0]);
+  assert.equal(m.manual, true);
+  assert.equal(m.presetText, "Manual");
+  assert.match(html(c), /class="sub"[^>]*>[^<]*Manual/);
+  // On its schedule (auto), off, or without any preset to offer, nothing is added.
+  hass.states["climate.salon_thermostat"] = { ...t, state: "auto", attributes: { ...t.attributes, preset_mode: "none" } };
+  const auto = card({ entity: "climate.salon_thermostat" }, hass);
+  assert.equal(auto._model(auto._zones()[0]).presetText, "");
+  hass.states["climate.salon_thermostat"] = { ...t, state: "off", attributes: { ...t.attributes, preset_mode: "none" } };
+  const off = card({ entity: "climate.salon_thermostat" }, hass);
+  assert.equal(off._model(off._zones()[0]).presetText, "");
+  hass.states["climate.salon_thermostat"] = { ...t, attributes: { ...t.attributes, preset_mode: undefined, preset_modes: undefined } };
+  const none = card({ entity: "climate.salon_thermostat" }, hass);
+  assert.equal(none._model(none._zones()[0]).presetText, "");
+});
+
+test("a zone of pilot wire radiators only heats while one of them draws power, whatever its order (#51)", () => {
+  const hass = mockHass();
+  hass.states["select.palier_fil_pilote"] = { entity_id: "select.palier_fil_pilote", state: "comfort", attributes: { friendly_name: "Landing radiator", options: ["comfort", "eco", "frost_protection", "off"] } };
+  hass.states["sensor.palier_power"] = { entity_id: "sensor.palier_power", state: "0", attributes: { unit_of_measurement: "W", device_class: "power" } };
+  const config = { power_threshold: 5, zones: [{ name: "Landing", pilot_wire: [{ entity: "select.palier_fil_pilote", power: "sensor.palier_power" }] }, { entity: "climate.salon_thermostat" }] };
+  const idle = card(config, hass);
+  assert.equal(idle._model(idle._zones()[0]).heating, false);
+  hass.states["sensor.palier_power"] = { ...hass.states["sensor.palier_power"], state: "522" };
+  const on = card(config, hass);
+  const m = on._model(on._zones()[0]);
+  assert.equal(m.heating, true);
+  assert.match(m.status, /^Heating · Comfort · 522/);
+  // Counted among the zones heating, on eco too.
+  hass.states["select.palier_fil_pilote"] = { ...hass.states["select.palier_fil_pilote"], state: "eco" };
+  const eco = card(config, hass);
+  assert.equal(eco._model(eco._zones()[0]).heating, true);
+  const ov = new hc.HeatingOverviewCard();
+  ov.setConfig(config);
+  ov.hass = hass;
+  assert.match(ov.shadowRoot.innerHTML, /class="tile on heating active/);
+  // With two radiators, the status gives the draw of the one that heats.
+  hass.states["select.palier_2"] = { ...hass.states["select.palier_fil_pilote"], entity_id: "select.palier_2" };
+  hass.states["sensor.palier_2_power"] = { ...hass.states["sensor.palier_power"], entity_id: "sensor.palier_2_power", state: "1400" };
+  hass.states["sensor.palier_power"] = { ...hass.states["sensor.palier_power"], state: "0" };
+  const two = card({ zones: [{ name: "Landing", pilot_wire: [{ entity: "select.palier_fil_pilote", power: "sensor.palier_power" }, { entity: "select.palier_2", power: "sensor.palier_2_power" }] }] }, hass);
+  assert.match(two._model(two._zones()[0]).status, /^Heating · Eco · 1[ ,.\u202f]?400/);
+  // Without a power sensor, comfort alone does not make it heat.
+  const noSensor = card({ zones: [{ name: "Landing", pilot_wire: ["select.palier_fil_pilote"] }] }, hass);
+  assert.equal(noSensor._model(noSensor._zones()[0]).heating, false);
+});
+
 test("a zone with a thermostat heats while one of its pilot wire radiators draws power (#32)", () => {
   const hass = mockHass();
   hass.states["climate.salon_thermostat"] = { ...hass.states["climate.salon_thermostat"], attributes: { ...hass.states["climate.salon_thermostat"].attributes, hvac_action: "idle" } };
