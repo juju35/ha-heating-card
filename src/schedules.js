@@ -94,8 +94,10 @@ export const offAction = (act) => {
 };
 
 // The week of a Scheduler switch, as the week of a schedule helper (seven lists of [from, to] in minutes), each slot
-// with the temperature it sets when it sets one ([from, to, temperature]). A single time lasts until the next one of
-// the day (or midnight); a slot over midnight is kept within its day; slots that stop the heating are left out.
+// with what it sets: [from, to, temperature] or [from, to, null, preset or pilot wire order]. A single time lasts until
+// the next one of the day; the last one of the day goes on into the next day the schedule runs, until its first time
+// (through the days it does not run), as the setting stays until the next trigger. A slot over midnight ends on the
+// next day. Slots that stop the heating are left out; where a carried slot meets the day's own, the earlier one wins.
 export const schedulerWeek = (hass, st) => {
   const a = st?.attributes || {};
   const sun = sunMinutes(hass);
@@ -107,25 +109,47 @@ export const schedulerWeek = (hass, st) => {
       const act = (Array.isArray(a.actions) && a.actions[i]) || {};
       const data = act.service_data || act.data || {};
       const temp = Number(data.temperature ?? data.target_temp_low);
-      return { from, to: e !== undefined ? slotMinutes(e, sun) : null, off: offAction(act), temp: Number.isFinite(temp) ? temp : null };
+      const preset = data.preset_mode ?? data.option;
+      return { from, to: e !== undefined ? slotMinutes(e, sun) : null, off: offAction(act), temp: Number.isFinite(temp) ? temp : null, preset: preset == null ? null : String(preset) };
     })
     .filter(Boolean)
     .sort((x, y) => x.from - y.from);
-  const slots = [];
-  raw.forEach((s, i) => {
-    if (s.off) return;
-    const add = (from, to) => to > from && slots.push(s.temp === null ? [from, to] : [from, to, s.temp]);
-    let to = s.to;
-    if (to === null) to = raw[i + 1]?.from ?? 1440;
-    else if (to === 0) to = 1440;
-    if (to < s.from) {
-      add(s.from, 1440);
-      add(0, to);
-    } else add(s.from, to);
-  });
-  slots.sort((x, y) => x[0] - y[0]);
   const days = schedulerDays(a.weekdays, hass);
-  return [0, 1, 2, 3, 4, 5, 6].map((d) => (days.includes(d) ? slots.map((x) => [...x]) : []));
+  const week = [[], [], [], [], [], [], []];
+  const put = (d, from, to, s) => {
+    if (to > from) week[d % 7].push(s.temp !== null ? [from, to, s.temp] : s.preset ? [from, to, null, s.preset] : [from, to]);
+  };
+  for (const d of days) {
+    raw.forEach((s, i) => {
+      if (s.off) return;
+      if (s.to === null && raw[i + 1]) put(d, s.from, raw[i + 1].from, s);
+      else if (s.to === null) {
+        put(d, s.from, 1440, s);
+        for (let k = 1; k <= 7; k++) {
+          if (days.includes((d + k) % 7)) {
+            put(d + k, 0, raw[0].from, s);
+            break;
+          }
+          put(d + k, 0, 1440, s);
+        }
+      } else {
+        const to = s.to === 0 ? 1440 : s.to;
+        if (to < s.from) {
+          put(d, s.from, 1440, s);
+          put(d + 1, 0, to, s);
+        } else put(d, s.from, to, s);
+      }
+    });
+  }
+  return week.map((slots) => {
+    const out = [];
+    for (const x of slots.sort((p, q) => p[0] - q[0])) {
+      const end = out.length ? out[out.length - 1][1] : 0;
+      if (x[1] <= end) continue;
+      out.push(x[0] < end ? [end, ...x.slice(1)] : x);
+    }
+    return out;
+  });
 };
 
 // Whether a week is on at `now`, and its next change (a Date, within the coming week), else null.

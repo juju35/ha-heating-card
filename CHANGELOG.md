@@ -3,7 +3,7 @@
 ## 1.12.0 - 2026-12-03
 
 ### Features
-- **Scheduler component schedules** (#54): a zone's `schedule` can now be a [Scheduler component](https://github.com/nielsfaber/scheduler-component) switch (`switch.schedule_*`, the schedules of scheduler-card), as well as a `schedule` helper. Its week is drawn from its days and time slots (workday / weekend from the Workday sensor, times relative to sunrise or sunset), the slots that turn the heating off left out and the others shaded by the temperature they set (shown in their tooltip); its state reads *On until …*, *Off until …* or *Disabled*. Automatic zones without a schedule helper take the Scheduler schedule acting on their thermostat or radiators; the visual editor offers Scheduler switches too.
+- **Scheduler component schedules** (#54): a zone's `schedule` can now be a [Scheduler component](https://github.com/nielsfaber/scheduler-component) switch (`switch.schedule_*`, the schedules of scheduler-card), as well as a `schedule` helper. Its week is drawn from its days and time slots (workday / weekend from the Workday sensor, times relative to sunrise or sunset; a single start lasts until the next trigger, overnight and through the days the schedule does not run; a slot over midnight ends on the next day), the slots that turn the heating off left out and the others shaded by the temperature they set, or by their preset or pilot wire order (named in their tooltip); its state reads *On until …*, *Off until …* or *Disabled*. Automatic zones without a schedule helper (with or without an area) take the Scheduler schedule acting on their thermostat or radiators, the one enabled at the time when several do; the visual editor offers Scheduler switches too.
 
 ## 1.11.0 - 2026-12-03
 

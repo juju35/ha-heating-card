@@ -243,11 +243,20 @@ export const deviceName = (hass, id) => {
 // The name shown for an entity: its device's name, else its own.
 export const nameOf = (hass, id) => deviceName(hass, id) || String(hass.states[id]?.attributes.friendly_name || id);
 
-// The first enabled (else any) Scheduler component switch whose `entities` include one of `targets`.
-export const schedulerFor = (hass, ids, targets) => {
+// The Scheduler component switches whose `entities` include one of `targets` (the zone's thermostat or radiators).
+export const schedulersFor = (hass, ids, targets) => {
   const want = new Set(targets.filter(Boolean));
-  const found = ids.filter((id) => id.startsWith("switch.") && Array.isArray(hass.states[id]?.attributes?.timeslots) && (hass.states[id].attributes.entities || []).some((e) => want.has(e)));
-  return found.find((id) => hass.states[id].state === "on") || found[0];
+  return ids.filter((id) => id.startsWith("switch.") && Array.isArray(hass.states[id]?.attributes?.timeslots) && (hass.states[id].attributes.entities || []).some((e) => want.has(e)));
+};
+
+// A found zone's schedule: its schedule helper, else the Scheduler switches acting on it (`schedulers`, the first as
+// `schedule`; the card shows the one enabled at the time, the zones being kept while the entities do not change).
+export const withScheduler = (zone, hass, ids, targets) => {
+  if (zone.schedule) return zone;
+  const found = schedulersFor(hass, ids, targets);
+  if (found.length) zone.schedule = found[0];
+  if (found.length > 1) zone.schedulers = found;
+  return zone;
 };
 
 // Every zone found on the instance: one per area holding heating thermostats or pilot wire radiators (its first
@@ -295,10 +304,13 @@ export const discoverZones = (hass) =>
         zone.humidity = areaSensor(hass, area, "humidity");
       }
       // The area's schedule helper, else a Scheduler component switch acting on the zone's thermostat or radiators (#54).
-      zone.schedule = inArea(area, (id) => id.startsWith("schedule.")) || schedulerFor(hass, ids, [zone.entity, ...pw]);
+      zone.schedule = inArea(area, (id) => id.startsWith("schedule."));
+      withScheduler(zone, hass, ids, [zone.entity, ...pw]);
       // A second thermostat of the area gets its own zone, named after its device (not the area again).
-      zones.push(zone, ...climates.slice(1).map((entity) => ({ entity, area, name: nameOf(hass, entity) })));
+      zones.push(zone, ...climates.slice(1).map((entity) => withScheduler({ entity, area, name: nameOf(hass, entity) }, hass, ids, [entity])));
     }
+    // Entities without an area take the Scheduler switch acting on them too.
+    for (const z of loose) withScheduler(z, hass, ids, [z.entity, ...(z.pilot_wire || [])]);
     return [...zones, ...loose];
   });
 

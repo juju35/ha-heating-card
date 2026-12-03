@@ -341,7 +341,10 @@ export class HeatingCard extends HTMLElement {
     if (!c || key.some((v, i) => v !== c.key[i])) {
       c = this._zoneCache = { key, zones: zonesOf(h, this._config).map((z, i) => [z, this._resolve(z, i)]) };
     }
-    return c.zones.map(([z, r]) => ({ ...r, name: this._zoneName(z, r.id, r.pilots) }));
+    // Several Scheduler switches acting on a found zone: the one enabled now, else the first (chosen at each update,
+    // the zones being kept while the entities do not change).
+    const pick = (z, r) => z.schedulers?.find((s) => h.states[s]?.state === "on") || r.schedule;
+    return c.zones.map(([z, r]) => ({ ...r, name: this._zoneName(z, r.id, r.pilots), schedule: pick(z, r) }));
   }
 
   _zoneName(z, id, pilots) {
@@ -390,7 +393,7 @@ export class HeatingCard extends HTMLElement {
 
   // Every entity the card shows, for the render signature.
   _ids(zones) {
-    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.switches, z.schedule]).filter(Boolean);
+    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.switches, z.schedule, ...(z.schedulers || [])]).filter(Boolean);
   }
 
   // ── Render loop: only when something shown changed (Home Assistant replaces a state object when it changes) ──
@@ -1324,15 +1327,22 @@ export class HeatingCard extends HTMLElement {
     const temps = week.flat().map((s) => s[2]).filter(Number.isFinite);
     const lo = Math.min(...temps);
     const hi = Math.max(...temps);
-    const shade = (temp) => (Number.isFinite(temp) && hi > lo ? `;opacity:${(0.4 + (0.6 * (temp - lo)) / (hi - lo)).toFixed(2)}` : "");
-    const span = ([from, to, temp]) => `${at(from)}–${to >= 1440 ? "24:00" : at(to)}${Number.isFinite(temp) ? ` · ${this._temp(temp)}` : ""}`;
+    // A slot setting a preset or a pilot wire order instead: comfort strong, eco and the night lighter, frost protection
+    // and away the lightest.
+    const level = (preset) => ({ comfort: 1, boost: 1, comfort_1: 0.85, home: 0.85, activity: 0.85, comfort_2: 0.7, eco: 0.55, sleep: 0.55, frost: 0.4, away: 0.4 })[presetKey(preset)] ?? 0.7;
+    const shade = (temp, preset) => {
+      if (Number.isFinite(temp)) return hi > lo ? `;opacity:${(0.4 + (0.6 * (temp - lo)) / (hi - lo)).toFixed(2)}` : "";
+      return preset ? `;opacity:${level(preset).toFixed(2)}` : "";
+    };
+    const what = (temp, preset) => (Number.isFinite(temp) ? ` · ${this._temp(temp)}` : preset ? ` · ${this._presetLabel(null, preset)}` : "");
+    const span = ([from, to, temp, preset]) => `${at(from)}–${to >= 1440 ? "24:00" : at(to)}${what(temp, preset)}`;
     const rows = week
       .map((slots, i) => {
         // 2024-01-01 was a Monday.
         const name = dayFmt.format(new Date(2024, 0, 1 + i));
         const t = i === today ? " today" : "";
         const blocks = slots
-          .map((s) => `<span class="slot" style="left:${((s[0] / 1440) * 100).toFixed(2)}%;width:${(((s[1] - s[0]) / 1440) * 100).toFixed(2)}%${shade(s[2])}" title="${esc(span(s))}"></span>`)
+          .map((s) => `<span class="slot" style="left:${((s[0] / 1440) * 100).toFixed(2)}%;width:${(((s[1] - s[0]) / 1440) * 100).toFixed(2)}%${shade(s[2], s[3])}" title="${esc(span(s))}"></span>`)
           .join("");
         const nowLine = i === today ? `<span class="now" style="left:${((minutes / 1440) * 100).toFixed(2)}%"></span>` : "";
         const desc = slots.length ? slots.map(span).join(", ") : "—";
