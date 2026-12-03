@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Aus bis {time}",
   sch_on: "An",
   sch_off: "Aus",
+  sch_disabled: "Deaktiviert",
   sch_loading: "Woche wird geladen…",
   sch_none: "Die Woche dieses Zeitplans konnte nicht gelesen werden",
   sw_child_lock: "Kindersicherung",

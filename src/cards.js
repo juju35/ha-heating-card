@@ -5,7 +5,7 @@ import { BOOST, HEAT, IDLE, MODE_COLORS, MODE_ICONS, PILOT_COLORS } from "./colo
 import { COMFORT_TAGS, PILOT_ICONS, PILOT_ORDER, pilotMode, presetIcon, presetKey } from "./presets-pilot-wire.js";
 import { BATTERY_LOW, CLIMATE_FAN_MODE, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
 import { BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, nameOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
-import { SCHEDULES, fetchWeek } from "./schedules.js";
+import { SCHEDULES, fetchWeek, isScheduler, schedulerWeek, weekNow } from "./schedules.js";
 import { art, variantOf } from "./illustrations.js";
 import { BANNER_DEVICES, BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme } from "./illustrated-header.js";
 import { BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, textWidth } from "./styles.js";
@@ -341,7 +341,10 @@ export class HeatingCard extends HTMLElement {
     if (!c || key.some((v, i) => v !== c.key[i])) {
       c = this._zoneCache = { key, zones: zonesOf(h, this._config).map((z, i) => [z, this._resolve(z, i)]) };
     }
-    return c.zones.map(([z, r]) => ({ ...r, name: this._zoneName(z, r.id, r.pilots) }));
+    // Several Scheduler switches acting on a found zone: the one enabled now, else the first (chosen at each update,
+    // the zones being kept while the entities do not change).
+    const pick = (z, r) => z.schedulers?.find((s) => h.states[s]?.state === "on") || r.schedule;
+    return c.zones.map(([z, r]) => ({ ...r, name: this._zoneName(z, r.id, r.pilots), schedule: pick(z, r) }));
   }
 
   _zoneName(z, id, pilots) {
@@ -390,7 +393,7 @@ export class HeatingCard extends HTMLElement {
 
   // Every entity the card shows, for the render signature.
   _ids(zones) {
-    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.switches, z.schedule]).filter(Boolean);
+    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.switches, z.schedule, ...(z.schedulers || [])]).filter(Boolean);
   }
 
   // ── Render loop: only when something shown changed (Home Assistant replaces a state object when it changes) ──
@@ -437,6 +440,8 @@ export class HeatingCard extends HTMLElement {
   // a newer one loads.
   _loadWeek(id) {
     const st = this._st(id);
+    // A Scheduler component switch carries its week in its attributes: nothing to fetch.
+    if (isScheduler(st)) return;
     const key = st?.last_updated || st?.last_changed || st?.state;
     const kept = SCHEDULES.get(id);
     if (kept?.key === key) {
@@ -1280,6 +1285,14 @@ export class HeatingCard extends HTMLElement {
       const sameDay = next.toDateString() === now.toDateString();
       when = sameDay ? time.format(next) : `${new Intl.DateTimeFormat(loc, { weekday: "short" }).format(next)} ${time.format(next)}`;
     }
+    // A Scheduler component switch: on means enabled; on or off then comes from its slots (#54).
+    if (isScheduler(st)) {
+      if (st.state !== "on") return { on: false, text: this._t("sch_disabled") };
+      const n = weekNow(schedulerWeek(this._hass, st), now);
+      when = "";
+      if (n.next) when = n.next.toDateString() === now.toDateString() ? time.format(n.next) : `${new Intl.DateTimeFormat(loc, { weekday: "short" }).format(n.next)} ${time.format(n.next)}`;
+      return { on: n.on, text: n.on ? (when ? this._t("sch_on_until", { time: when }) : this._t("sch_on")) : when ? this._t("sch_off_until", { time: when }) : this._t("sch_off") };
+    }
     const on = st.state === "on";
     return { on, text: on ? (when ? this._t("sch_on_until", { time: when }) : this._t("sch_on")) : when ? this._t("sch_off_until", { time: when }) : this._t("sch_off") };
   }
@@ -1293,7 +1306,8 @@ export class HeatingCard extends HTMLElement {
     const label = `${this._t("schedule")} · ${st.attributes.friendly_name || z.schedule}`;
     const closed = this._isCollapsed("schedule");
     let body = `<div class="sched-state" role="button" tabindex="0" data-entity="${esc(z.schedule)}"><span class="dot ${on ? "on" : "off"}"></span><b>${esc(state)}</b></div>`;
-    if (!closed) {
+    if (!closed && isScheduler(st)) body += this._week(schedulerWeek(this._hass, st), now, loc);
+    else if (!closed) {
       const entry = SCHEDULES.get(z.schedule);
       if (!entry || (entry.week === undefined && entry.loading)) body += `<div class="muted">${esc(this._t("sch_loading"))}</div>`;
       else if (!entry.week) body += `<div class="muted">${esc(this._t("sch_none"))}</div>`;
@@ -1309,16 +1323,29 @@ export class HeatingCard extends HTMLElement {
     const minutes = now.getHours() * 60 + now.getMinutes();
     const time = new Intl.DateTimeFormat(loc, { hour: "2-digit", minute: "2-digit" });
     const at = (min) => time.format(new Date(2024, 0, 1, Math.floor(min / 60), min % 60));
+    // Slots setting a temperature (a Scheduler component's) are shaded by it: the warmest strongest.
+    const temps = week.flat().map((s) => s[2]).filter(Number.isFinite);
+    const lo = Math.min(...temps);
+    const hi = Math.max(...temps);
+    // A slot setting a preset or a pilot wire order instead: comfort strong, eco and the night lighter, frost protection
+    // and away the lightest.
+    const level = (preset) => ({ comfort: 1, boost: 1, comfort_1: 0.85, home: 0.85, activity: 0.85, comfort_2: 0.7, eco: 0.55, sleep: 0.55, frost: 0.4, away: 0.4 })[presetKey(preset)] ?? 0.7;
+    const shade = (temp, preset) => {
+      if (Number.isFinite(temp)) return hi > lo ? `;opacity:${(0.4 + (0.6 * (temp - lo)) / (hi - lo)).toFixed(2)}` : "";
+      return preset ? `;opacity:${level(preset).toFixed(2)}` : "";
+    };
+    const what = (temp, preset) => (Number.isFinite(temp) ? ` · ${this._temp(temp)}` : preset ? ` · ${this._presetLabel(null, preset)}` : "");
+    const span = ([from, to, temp, preset]) => `${at(from)}–${to >= 1440 ? "24:00" : at(to)}${what(temp, preset)}`;
     const rows = week
       .map((slots, i) => {
         // 2024-01-01 was a Monday.
         const name = dayFmt.format(new Date(2024, 0, 1 + i));
         const t = i === today ? " today" : "";
         const blocks = slots
-          .map(([from, to]) => `<span class="slot" style="left:${((from / 1440) * 100).toFixed(2)}%;width:${(((to - from) / 1440) * 100).toFixed(2)}%" title="${esc(`${at(from)}–${to >= 1440 ? "24:00" : at(to)}`)}"></span>`)
+          .map((s) => `<span class="slot" style="left:${((s[0] / 1440) * 100).toFixed(2)}%;width:${(((s[1] - s[0]) / 1440) * 100).toFixed(2)}%${shade(s[2], s[3])}" title="${esc(span(s))}"></span>`)
           .join("");
         const nowLine = i === today ? `<span class="now" style="left:${((minutes / 1440) * 100).toFixed(2)}%"></span>` : "";
-        const desc = slots.length ? slots.map(([from, to]) => `${at(from)}–${to >= 1440 ? "24:00" : at(to)}`).join(", ") : "—";
+        const desc = slots.length ? slots.map(span).join(", ") : "—";
         return `<span class="day${t}">${esc(name)}</span><div class="track${t}" role="img" aria-label="${esc(`${name}: ${desc}`)}">${blocks}${nowLine}</div>`;
       })
       .join("");

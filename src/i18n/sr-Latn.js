@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Isključeno do {time}",
   sch_on: "Uključeno",
   sch_off: "Isključeno",
+  sch_disabled: "Onemogućeno",
   sch_loading: "Učitavanje nedelje…",
   sch_none: "Nedelja ovog rasporeda nije mogla da se pročita",
   sw_child_lock: "Zaštita za decu",

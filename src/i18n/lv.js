@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Izslēgts līdz {time}",
   sch_on: "Ieslēgts",
   sch_off: "Izslēgts",
+  sch_disabled: "Atspējots",
   sch_loading: "Ielādē nedēļu…",
   sch_none: "Šī grafika nedēļu neizdevās nolasīt",
   sw_child_lock: "Bērnu slēdzene",

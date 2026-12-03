@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Uit tot {time}",
   sch_on: "Aan",
   sch_off: "Uit",
+  sch_disabled: "Uitgeschakeld",
   sch_loading: "Week laden…",
   sch_none: "De week van dit schema kon niet worden gelezen",
   sw_child_lock: "Kinderslot",

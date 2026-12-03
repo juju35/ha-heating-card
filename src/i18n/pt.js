@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Inativo até às {time}",
   sch_on: "Ativo",
   sch_off: "Inativo",
+  sch_disabled: "Desativado",
   sch_loading: "A carregar a semana…",
   sch_none: "Não foi possível ler a semana deste horário",
   sw_child_lock: "Bloqueio para crianças",

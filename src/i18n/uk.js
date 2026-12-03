@@ -53,6 +53,7 @@ export default {
   sch_off_until: "Вимкнено до {time}",
   sch_on: "Увімкнено",
   sch_off: "Вимкнено",
+  sch_disabled: "Вимкнено",
   sch_loading: "Завантаження тижня…",
   sch_none: "Не вдалося прочитати тиждень цього розкладу",
   sw_child_lock: "Захист від дітей",
