@@ -623,7 +623,10 @@ test("a thermostat with presets but none on reads Manual in its header, like the
   assert.equal(m.manual, true);
   assert.equal(m.presetText, "Manual");
   assert.match(html(c), /class="sub"[^>]*>[^<]*Manual/);
-  // Off, or without any preset to offer, nothing is added.
+  // On its schedule (auto), off, or without any preset to offer, nothing is added.
+  hass.states["climate.salon_thermostat"] = { ...t, state: "auto", attributes: { ...t.attributes, preset_mode: "none" } };
+  const auto = card({ entity: "climate.salon_thermostat" }, hass);
+  assert.equal(auto._model(auto._zones()[0]).presetText, "");
   hass.states["climate.salon_thermostat"] = { ...t, state: "off", attributes: { ...t.attributes, preset_mode: "none" } };
   const off = card({ entity: "climate.salon_thermostat" }, hass);
   assert.equal(off._model(off._zones()[0]).presetText, "");
@@ -652,6 +655,12 @@ test("a zone of pilot wire radiators only heats while one of them draws power, w
   ov.setConfig(config);
   ov.hass = hass;
   assert.match(ov.shadowRoot.innerHTML, /class="tile on heating active/);
+  // With two radiators, the status gives the draw of the one that heats.
+  hass.states["select.palier_2"] = { ...hass.states["select.palier_fil_pilote"], entity_id: "select.palier_2" };
+  hass.states["sensor.palier_2_power"] = { ...hass.states["sensor.palier_power"], entity_id: "sensor.palier_2_power", state: "1400" };
+  hass.states["sensor.palier_power"] = { ...hass.states["sensor.palier_power"], state: "0" };
+  const two = card({ zones: [{ name: "Landing", pilot_wire: [{ entity: "select.palier_fil_pilote", power: "sensor.palier_power" }, { entity: "select.palier_2", power: "sensor.palier_2_power" }] }] }, hass);
+  assert.match(two._model(two._zones()[0]).status, /^Heating · Eco · 1[ ,.\u202f]?400/);
   // Without a power sensor, comfort alone does not make it heat.
   const noSensor = card({ zones: [{ name: "Landing", pilot_wire: ["select.palier_fil_pilote"] }] }, hass);
   assert.equal(noSensor._model(noSensor._zones()[0]).heating, false);

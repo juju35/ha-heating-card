@@ -3,10 +3,10 @@
 ## 1.11.0 - 2026-12-03
 
 ### Features
-- **Manual mode in the header** (#52): a thermostat that offers presets but has none on (`preset_mode: none`, set by hand) now reads *Manual* in the header's subtitle, on the mini card and on the overview's tile, with the hand icon, like a zone on *Comfort* or *Eco* — cards in different modes keep the same lines. A thermostat without presets, or off, shows nothing more.
+- **Manual mode in the header** (#52): a thermostat in heat mode that offers presets but has none on (`preset_mode: none`, set by hand) now reads *Manual* in the header's subtitle, on the mini card and on the overview's tile, with the hand icon, like a zone on *Comfort* or *Eco* — cards in different modes keep the same lines. A thermostat on its schedule (`auto`), without presets, or off, shows nothing more.
 
 ### Fixes
-- **A zone of pilot wire radiators heats on its power sensor** (#51): a zone made of radiators only (no thermostat) now counts as heating while one of its radiators draws more than `power_threshold`, whatever its order — its status reads *Heating · Comfort · 522 W*, the header and overview count it among the zones heating instead of *Idle*, and its tile and header glow. Without a power sensor, nothing changes.
+- **A zone of pilot wire radiators heats on its power sensor** (#51): a zone made of radiators only (no thermostat) now counts as heating while one of its radiators draws more than `power_threshold`, whatever its order — its status reads *Heating · Comfort · 522 W*, the header and overview count it among the zones heating instead of *Idle*, and its tile and header glow; the status gives the draw of the radiator that heats. Without a power sensor, nothing changes.
 
 ## 1.10.0 - 2026-12-02
 

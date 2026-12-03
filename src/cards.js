@@ -548,10 +548,10 @@ export class HeatingCard extends HTMLElement {
       const set = m.range ? m.range.high : m.target;
       m.level = m.on && set != null ? (set - min) / (max - min || 1) : 0;
       m.display = m.on ? (m.range ? `${fmtNum(this._locale(), m.range.low, 0)}-${fmtNum(this._locale(), m.range.high, 0)}` : m.target != null ? `${fmtNum(this._locale(), m.target)}°` : "--") : "";
-      // A thermostat that offers presets but has none on is set by hand: *Manual*, like the other presets (#52), so
+      // A thermostat in heat mode that offers presets but has none on is set by hand (not on its schedule, `auto`): *Manual*, like the other presets (#52), so
       // its header keeps the same lines as a zone on a preset.
       const presets = (a.preset_modes || []).filter((p) => p && p !== "none");
-      m.manual = m.on && !m.preset && !m.paused && presets.length > 0;
+      m.manual = m.on && m.mode === "heat" && !m.preset && !m.paused && presets.length > 0;
       m.presetText = m.preset ? this._presetLabel(z.id, m.preset) : m.manual ? this._t("p_manual") : "";
       // A stove says its phase (ignition, burning, cooling down…) rather than heating or idle.
       if (m.stove && m.online && phase) m.status = this._t(`ph_${phase}`);
@@ -583,7 +583,9 @@ export class HeatingCard extends HTMLElement {
       if (m.heating) m.status = `${this._t("st_heating")} · ${m.status}`;
       // It glows while it heats: on comfort, or, with the power sensor of its relay, while it draws power.
       m.pilotHeat = !!(m.on && first && this._pilotHeats(z, first, mode));
-      const watts = first && !z.id ? this._pilotPower(z, first) : "";
+      // The draw of the radiator that heats (the first one otherwise), so a heating zone never reads 0 W.
+      const shown = (m.heating && z.pilots.find((id) => this._pilotDraws(z, id))) || first;
+      const watts = shown && !z.id ? this._pilotPower(z, shown) : "";
       if (watts) m.status = `${m.status} · ${watts}`;
     }
     // Chips: an open window, a low battery, the valve, humidity, outdoor temperature and power (as in
