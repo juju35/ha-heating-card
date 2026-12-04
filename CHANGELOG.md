@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.2 - 2026-12-04
+
+### Fixes
+- **Page jumping by itself in Safari** (macOS, iOS and the companion app, which have no scroll anchoring): when a card above the visible part of the page changes height (a chip appearing, a zone going offline, the compact view coming back), the card now scrolls the page by the same amount before the frame is painted, so what is on screen stays put — once per grid row when cards sit side by side. Chrome and Firefox keep doing it themselves.
+- **Updates held back for good**: a press whose release the page never reports (lifted over a dialog, a gesture iOS takes over) no longer stops the card from refreshing — 1.5 s at most; and a state the card fails to draw is tried again at the next update instead of leaving the card frozen on what it showed.
+
 ## 1.12.1 - 2026-12-03
 
 ### Fixes
