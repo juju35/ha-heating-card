@@ -161,3 +161,60 @@ test("card-mod's element in the shadow root survives a section fold and the stat
   assert.equal(r.cards, 1, "the card is not drawn twice around it");
   await page.close();
 });
+
+// Safari has no scroll anchoring: a card above the visible part of the page that changes height (a zone going offline,
+// the compact view unfolded) would push what is on screen. The card scrolls the page by the same amount itself, once
+// per grid row (two mini cards side by side grow together). Chromium plays Safari here: `overflow-anchor: none` and no
+// `CSS.supports("overflow-anchor")`.
+test("without scroll anchoring (Safari), a card above the screen that changes height does not move the page", { timeout: 60000 }, async (t) => {
+  if (skip) return t.skip(skip);
+  for (const ids of [["climate.salon_thermostat"], ["climate.salon_thermostat", "climate.chambre_vanne"]]) {
+    const page = await browser.newPage({ viewport: { width: 500, height: 700 } });
+    await page.setContent(
+      "<!doctype html><body style='margin:0;font-family:Arial,sans-serif;overflow-anchor:none'><div style='height:1500px'></div><div id='grid' style='display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;width:400px'></div><div id='marker' style='height:20px'></div><div style='height:3000px'></div></body>",
+    );
+    await page.addScriptTag({ content: `CSS.supports = () => false;${STAND_INS}` });
+    await page.addScriptTag({ content: src });
+    const r = await page.evaluate(
+      async ({ hass, ids }) => {
+        const frame = () => new Promise((res) => requestAnimationFrame(res));
+        let h = { ...hass, callService: async () => {}, callWS: async () => ({}) };
+        const els = ids.map((id) => {
+          const wrap = document.createElement("div");
+          wrap.style.gridColumn = `span ${12 / ids.length}`;
+          const el = document.createElement("heating-mini-card");
+          el.setConfig({ type: "custom:heating-mini-card", entity: id });
+          el.hass = h;
+          wrap.appendChild(el);
+          document.getElementById("grid").appendChild(wrap);
+          return el;
+        });
+        for (let i = 0; i < 10; i++) await frame();
+        const marker = document.getElementById("marker");
+        window.scrollTo(0, marker.getBoundingClientRect().top + window.scrollY - 40);
+        await frame();
+        const out = [];
+        const step = async (fn) => {
+          const top = marker.getBoundingClientRect().top;
+          const height = els[0].getBoundingClientRect().height;
+          fn();
+          for (let i = 0; i < 3; i++) await frame();
+          out.push({ grew: els[0].getBoundingClientRect().height - height, moved: marker.getBoundingClientRect().top - top });
+        };
+        await step(() => els[0]._setZoom(true));
+        await step(() => {
+          const id = ids[0];
+          h = { ...h, states: { ...h.states, [id]: { ...h.states[id], state: "unavailable" } } };
+          for (const el of els) el.hass = h;
+        });
+        await step(() => els[0]._setZoom(false));
+        return out;
+      },
+      { hass, ids },
+    );
+    const label = `${ids.length} card(s) in the row`;
+    assert.ok(r.some((s) => Math.abs(s.grew) > 10), `${label}: the card's height changes`);
+    for (const s of r) assert.ok(Math.abs(s.moved) < 1, `${label}: what is on screen stays put (${JSON.stringify(r)})`);
+    await page.close();
+  }
+});

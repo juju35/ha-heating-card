@@ -301,6 +301,7 @@ The `zones` option works on the overview too: its zones are then the ones shown,
 | `window` | The device's open-window sensor | `binary_sensor` raising the *Window open* alert |
 | `illustration` | `auto` | `dial` (round wall thermostat), `radiator`, `valve` (radiator valve), `stove` (pellet or wood stove), `floor` (underfloor heating), `towel` (towel rail), `pellet_boiler`, `gas_boiler` or `oil_boiler`; `auto` picks one from the integration, the device model and name, `radiator` for a pilot wire zone |
 | `icon` | — | An `mdi:` icon instead of the illustration |
+| `heating_from` | `action` | `temperature`: for a thermostat that never reports it heats (always *Idle*, e.g. an Aqara W600 over Matter), the zone counts as heating while its room temperature is below its target, in heat or auto mode (YAML only) |
 | `switch_on` / `switch_off` | `comfort` / `off` | The orders a `switch` relay sends when on and off: `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost`, `off` (e.g. `eco` / `comfort` for a relay with a diode) |
 | `entities` | Auto | Override the sensors found on the thermostat's device: `indoor_temp`, `outdoor_temp`, `humidity`, `power`, `valve`, `window`, `battery`. `battery` also takes a list (or a binary sensor, on = low) and `connectivity` a sensor or a list (off = offline): the zone's devices to watch, instead of those found (YAML only) |
 

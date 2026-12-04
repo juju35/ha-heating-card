@@ -126,11 +126,30 @@ export const morph = (root, html) => {
   tpl.innerHTML = html;
   patchChildren(root, tpl.content);
 };
+// Safari (macOS and iOS, the companion app included) has no scroll anchoring: when a card above the visible part of
+// the page changes height, everything under it moves and the page seems to scroll by itself. Chrome and Firefox keep
+// what is on screen in place (`overflow-anchor`); there the card leaves it to the browser.
+export const nativeAnchoring = () => !!globalThis.CSS?.supports?.("overflow-anchor", "auto");
+// The element that scrolls the card: its nearest scrolling ancestor across shadow roots, else the page.
+export const scrollerOf = (el) => {
+  for (let n = el.parentNode || el.host; n; n = n.parentNode || n.host) {
+    if (n.nodeType !== 1) continue;
+    if (n === document.body || n === document.documentElement) break;
+    const s = getComputedStyle(n);
+    if (/(auto|scroll|overlay)/.test(s.overflowY) && n.scrollHeight > n.clientHeight) return n;
+  }
+  return document.scrollingElement || document.documentElement;
+};
+// The rows already made up for in this frame, by scroller: two cards side by side share a grid row, and grow with it
+// together; the page is moved once.
+export const ANCHORED = new Map();
 // What identifies the focused control across a render (its tag and data attributes).
 export const focusKey = (el) => {
   const data = [...(el?.attributes || [])].filter((a) => a.name.startsWith("data-")).map((a) => [a.name, a.value]);
   return data.length ? { tag: el.localName, data } : null;
 };
+// The longest a press holds the updates back (a long press included).
+export const PRESS_HOLD = 1500;
 export let UID = 0;
 
 export class HeatingCard extends HTMLElement {
@@ -151,13 +170,18 @@ export class HeatingCard extends HTMLElement {
     // and a rewrite under the pointer replaces the element pressed, so that the click lands on the card itself and
     // does nothing. The update held back is drawn once released: by the click (registered before the card's own
     // handler, which renders at once), else right after the release.
+    // A release the page never reports (the finger lifted over a dialog or outside the window, a gesture iOS takes
+    // over) does not hold the updates back for good: PRESS_HOLD at most.
     this._onPress = () => {
       this._byPointer = true;
       this._pressing = true;
       window.addEventListener("pointerup", this._onPressEnd, true);
       window.addEventListener("pointercancel", this._onPressEnd, true);
+      clearTimeout(this._pressTimer);
+      this._pressTimer = setTimeout(this._onPressEnd, PRESS_HOLD);
     };
     this._onPressEnd = () => {
+      clearTimeout(this._pressTimer);
       window.removeEventListener("pointerup", this._onPressEnd, true);
       window.removeEventListener("pointercancel", this._onPressEnd, true);
       setTimeout(() => {
@@ -198,7 +222,12 @@ export class HeatingCard extends HTMLElement {
     this._outside.on();
     // Back on the page after leaving it: rendered again in its default state.
     if (this._hass && this._config) this._refresh();
-    if (!this._fitObserver && typeof ResizeObserver === "function") this._fitObserver = new ResizeObserver(() => this._fitPill());
+    if (!this._fitObserver && typeof ResizeObserver === "function")
+      this._fitObserver = new ResizeObserver(() => {
+        this._fitPill();
+        this._anchor();
+      });
+    this._box = null;
     this._fitObserver?.observe(this);
     document.fonts?.ready?.then(() => this._fitPill());
     // The "now" line and the next change of the schedule move on their own: redrawn every minute while the card is on
@@ -246,9 +275,36 @@ export class HeatingCard extends HTMLElement {
     }
   }
 
+  // Scroll anchoring where the browser has none (Safari): the card's height changed (a state update, a section folded,
+  // the compact view back) while its top was above the visible part of the page, so what is on screen, under it, was
+  // pushed or pulled: the page is scrolled by the same amount, before the frame is painted (a ResizeObserver runs after
+  // layout), and stays still. A card that starts on screen moves nothing above it: nothing to do.
+  _anchor() {
+    const r = this.getBoundingClientRect?.();
+    if (!r) return;
+    const sc = scrollerOf(this);
+    const page = sc === document.scrollingElement || sc === document.documentElement;
+    const view = page ? 0 : sc.getBoundingClientRect().top;
+    const prev = this._box;
+    this._box = { top: r.top - view + sc.scrollTop, height: r.height };
+    if (!prev || Math.abs(r.height - prev.height) < 0.5 || nativeAnchoring()) return;
+    if (r.top - view >= -0.5) return;
+    // Once per grid row (same top and bottom on the page) and frame.
+    const key = `${Math.round(prev.top)}:${Math.round(prev.top + prev.height)}`;
+    let done = ANCHORED.get(sc);
+    if (!done) {
+      ANCHORED.set(sc, (done = new Set()));
+      requestAnimationFrame(() => ANCHORED.delete(sc));
+    }
+    if (done.has(key)) return;
+    done.add(key);
+    sc.scrollTop += r.height - prev.height;
+  }
+
   disconnectedCallback() {
     this._fitObserver?.disconnect();
     this._pressing = this._dirty = false;
+    clearTimeout(this._pressTimer);
     window.removeEventListener("pointerup", this._onPressEnd, true);
     window.removeEventListener("pointercancel", this._onPressEnd, true);
     this._outside.off();
@@ -416,10 +472,22 @@ export class HeatingCard extends HTMLElement {
     // A dropdown that has the focus (an open preset list) is not rebuilt under the finger: the signature is not
     // kept, so the update held back is drawn once the focus leaves it (focusout).
     if (active?.tagName === "SELECT") return;
-    this._sig = sig;
     // Kept across the rewrite for the keyboard only (with the pointer it would draw the focus ring).
     const key = this._byPointer ? null : focusKey(active);
-    morph(this.shadowRoot, this._render(zones));
+    let html;
+    try {
+      html = this._render(zones);
+    } catch (err) {
+      // A state the card cannot draw: the signature is not kept, so the next update tries again instead of the card
+      // staying frozen on what it showed before; reported once.
+      this._sig = null;
+      if (!this._renderError) console.error("heating-card:", err);
+      this._renderError = true;
+      return;
+    }
+    this._renderError = false;
+    this._sig = sig;
+    morph(this.shadowRoot, html);
     this._fitPill();
     // A new <ha-card> (first render) shows its content once Home Assistant has rendered it, a microtask later: the
     // pill measured before (on an empty card) is measured again then, before the frame is painted.
@@ -511,7 +579,10 @@ export class HeatingCard extends HTMLElement {
       m.cur = (z.ownTemp ? num(z.ent.indoor_temp) : null) ?? (a.current_temperature != null ? Number(a.current_temperature) : num(z.ent.indoor_temp));
       if (m.humidity == null && a.current_humidity != null) m.humidity = Number(a.current_humidity);
       m.valve = num(z.ent.valve);
-      const action = a.hvac_action;
+      // `heating_from: temperature`: a thermostat that never says it heats (an Aqara W600 over Matter reads `idle` with
+      // the room 3 °C under its target) heats while its room is below its target, in heat mode.
+      const guess = z.heating_from === "temperature" && m.on && !m.paused && m.cur != null && m.target != null && ["heat", "auto"].includes(m.mode);
+      const action = guess && (!a.hvac_action || a.hvac_action === "idle") ? (m.cur < m.target ? "heating" : "idle") : a.hvac_action;
       m.action = action;
       const variant = variantOf(this._hass, z.id, z.illustration);
       if (FIRES.has(variant)) m.stove = this._stoveModel(z, a, fmt);

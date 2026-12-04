@@ -318,7 +318,7 @@ export const discoverZones = (hass) =>
 
 // The zones of a card: `zones`, else the top-level `entity` / `pilot_wire` (one zone), else every zone found.
 // A zone given as a bare entity id is a thermostat, or a pilot wire radiator for a select or a switch.
-export const ZONE_KEYS = ["entity", "name", "icon", "illustration", "pilot_wire", "temperature", "humidity", "schedule", "window", "entities", "switch_on", "switch_off"];
+export const ZONE_KEYS = ["entity", "name", "icon", "illustration", "pilot_wire", "temperature", "humidity", "schedule", "window", "entities", "switch_on", "switch_off", "heating_from"];
 // A pilot wire radiator is an entity id, or `{ entity, power }` with the power sensor of its relay: the ids stay in
 // `pilot_wire`, the sensors go to `pilot_power` (radiator → sensor).
 export const normZone = (z) => {
