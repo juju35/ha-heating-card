@@ -1,6 +1,9 @@
 # Changelog
 
-## 1.12.2 - 2026-12-04
+## 1.13.0 - 2026-12-04
+
+### Features
+- **`heating_from: temperature`** (zone option, YAML only): for a thermostat that never reports it heats (always *Idle*, such as an Aqara W600 over Matter), the zone counts as heating while its room temperature is below its target, in heat or auto mode — status, glow, overview count and header follow. A thermostat that does say *Heating* is still believed.
 
 ### Fixes
 - **Page jumping by itself in Safari** (macOS, iOS and the companion app, which have no scroll anchoring): when a card above the visible part of the page changes height (a chip appearing, a zone going offline, the compact view coming back), the card now scrolls the page by the same amount before the frame is painted, so what is on screen stays put — once per grid row when cards sit side by side. Chrome and Firefox keep doing it themselves.

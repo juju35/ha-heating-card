@@ -890,3 +890,32 @@ test("a room temperature sensor set by hand wins over the thermostat's own readi
   const c = card({ zones: [{ entity: "climate.salon_thermostat", temperature: "sensor.salle_de_bain_temperature" }] }, off);
   assert.equal(c._model(c._zones()[0]).cur, 18.4);
 });
+
+test("heating_from: temperature — a thermostat stuck on idle heats while its room is below its target", () => {
+  const hass = mockHass();
+  const id = "climate.salon_thermostat";
+  const set = (attrs, state = "heat") => {
+    hass.states[id] = { ...hass.states[id], state, attributes: { ...hass.states[id].attributes, preset_mode: "none", ...attrs } };
+  };
+  const model = (config) => {
+    const c = card(config, hass);
+    return c._model(c._zones()[0]);
+  };
+  set({ hvac_action: "idle", current_temperature: 19.5, temperature: 22 });
+  // Without the option, what the entity says.
+  assert.equal(model({ zones: [{ entity: id }] }).heating, false);
+  const zone = { zones: [{ entity: id, heating_from: "temperature" }] };
+  const m = model(zone);
+  assert.equal(m.heating, true);
+  assert.equal(m.status, "Heating");
+  // A single zone given at the top level (mini card) takes it too.
+  assert.equal(model({ entity: id, heating_from: "temperature" }).heating, true);
+  set({ hvac_action: "idle", current_temperature: 22, temperature: 22 });
+  assert.equal(model(zone).heating, false);
+  assert.equal(model(zone).status, "Idle");
+  // Off stays off; an entity that does say it heats is believed.
+  set({ hvac_action: "off", current_temperature: 18, temperature: 22 }, "off");
+  assert.equal(model(zone).heating, false);
+  set({ hvac_action: "heating", current_temperature: 23, temperature: 22 });
+  assert.equal(model(zone).heating, true);
+});

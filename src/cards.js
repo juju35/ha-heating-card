@@ -579,7 +579,10 @@ export class HeatingCard extends HTMLElement {
       m.cur = (z.ownTemp ? num(z.ent.indoor_temp) : null) ?? (a.current_temperature != null ? Number(a.current_temperature) : num(z.ent.indoor_temp));
       if (m.humidity == null && a.current_humidity != null) m.humidity = Number(a.current_humidity);
       m.valve = num(z.ent.valve);
-      const action = a.hvac_action;
+      // `heating_from: temperature`: a thermostat that never says it heats (an Aqara W600 over Matter reads `idle` with
+      // the room 3 °C under its target) heats while its room is below its target, in heat mode.
+      const guess = z.heating_from === "temperature" && m.on && !m.paused && m.cur != null && m.target != null && ["heat", "auto"].includes(m.mode);
+      const action = guess && (!a.hvac_action || a.hvac_action === "idle") ? (m.cur < m.target ? "heating" : "idle") : a.hvac_action;
       m.action = action;
       const variant = variantOf(this._hass, z.id, z.illustration);
       if (FIRES.has(variant)) m.stove = this._stoveModel(z, a, fmt);
