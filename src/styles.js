@@ -167,14 +167,20 @@ export const BASE_STYLE = `${ART_STYLE}
   .section-title .chevron { margin-left: auto; transition: transform .2s ease; }
   .section-title[aria-expanded="false"] .chevron { transform: rotate(-90deg); }
   /* A row of choices (modes, presets, pilot wire orders, power levels): outlined buttons, the selected one in its accent color. */
-  .segments { display: flex; gap: 4px; }
-  .seg { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 3px; border-radius: 10px;
+  /* Each button as wide as its whole label (« Frost protection », « Ochrona przed mrozem »), the room left shared out;
+     when the labels do not fit on one row, the row wraps (as the option toggles) rather than cutting them, and a label
+     wider than the whole row wraps between its words. The padding keeps the height of the former segmented row (its
+     3 px rail included). */
+  .segments { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg { flex: 1 1 auto; min-width: 0; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 3px; border-radius: 10px;
          font-size: 12px; font-weight: 500; }
   .seg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seg .icon { flex: none; }
+  .seg .sl { white-space: normal; text-overflow: clip; text-align: center; line-height: 1.2; overflow-wrap: break-word; }
   .seg .tag { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; margin-left: -2px; }
   .seg:not(.short) .tag { display: none; }
   .seg .icon { width: 16px; height: 16px; }
-  .seg.short { flex: 0 0 auto; padding: 5px 9px; }
+  .seg.short { flex: 0 0 auto; padding: 8px 9px; }
   /* A stove's power levels: numbers only, every one always shown. */
   .segments.levels .seg { font-size: 14px; font-variant-numeric: tabular-nums; }
   .segments.levels .seg .sl, .segments.levels .seg:not(.on) .sl { display: inline; }
@@ -354,7 +360,7 @@ export const FULL_STYLE = `
     .hero { gap: 10px; }
     .picture { width: 60px; height: 70px; }
     .zone { flex: none; }
-    .segments .seg:not(.on) { flex: 0 0 auto; padding: 5px 7px; }
+    .segments .seg:not(.on) { flex: 0 0 auto; padding: 8px 7px; }
     .segments .seg:not(.on) .sl { display: none; }
     .segments .seg:not(.on) .tag { display: inline; }
   }
@@ -365,7 +371,7 @@ export const FULL_STYLE = `
     .tval { font-size: 24px; }
     .hero { flex-wrap: wrap; justify-content: center; row-gap: 6px; }
     .hero .info { flex-basis: 100%; }
-    .segments:has(.short) .seg { flex: 1 1 0; padding: 5px 1px; }
+    .segments:has(.short) .seg { flex: 1 1 0; padding: 8px 1px; }
   }
 `;
 
