@@ -996,3 +996,27 @@ test("a zone with a thermostat or pilot wire radiators keeps its offline chip (#
     assert.ok(m.chips.some((x) => x.includes(`data-entity="${id}"`) && x.includes("Device offline")), id);
   }
 });
+
+test("visual editor: labels and lists translated again once the language's translations are in", () => {
+  // Until its file has loaded, a language reads the English texts (scripts/i18n-split.mjs).
+  const fr = { ...hc.STRINGS.fr };
+  for (const k of Object.keys(fr)) hc.STRINGS.fr[k] = hc.STRINGS.en[k];
+  try {
+    const ed = new hc.HeatingCardEditor();
+    ed.appendChild = (f) => {
+      ed._form = f;
+    };
+    const config = { type: "custom:heating-card", language: "fr" };
+    ed.setConfig(config);
+    ed.hass = mockHass();
+    const form = ed._form;
+    assert.equal(form.computeLabel({ name: "title" }), hc.STRINGS.en.ed_title);
+    Object.assign(hc.STRINGS.fr, fr);
+    // The redraw the translations loader asks for once the file is in.
+    ed.setConfig(config);
+    assert.equal(form.computeLabel({ name: "title" }), fr.ed_title);
+    assert.ok(JSON.stringify(form.schema).includes(JSON.stringify(fr.ill_radiator)));
+  } finally {
+    Object.assign(hc.STRINGS.fr, fr);
+  }
+});
