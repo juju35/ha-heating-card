@@ -145,7 +145,7 @@ export const BASE_STYLE = `${ART_STYLE}
   .pellets.fuel .ptrack i { background: linear-gradient(90deg, #e67700, #fab005); }
   .pellets.low .ptrack i { background: var(--hc-warn); }
   .stiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
-  .stile { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; cursor: pointer;
+  .stile { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; cursor: pointer;
            background: var(--secondary-background-color, rgba(127,127,127,.08)); min-width: 0; }
   .stile .sl { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .stile .sl .icon { width: 14px; height: 14px; flex: none; }

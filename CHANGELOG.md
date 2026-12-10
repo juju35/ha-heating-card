@@ -5,7 +5,7 @@
 ### Fixes
 - **Zone of room sensors only** (#60): a zone with only `temperature` / `humidity` sensors (no thermostat, no pilot wire radiator) no longer always reads *Unavailable* with a *Device offline* chip. It now reads *Sensors only*, in the neutral color and never heating, and is offline only when all its sensors are unavailable — in the full card, the mini card and the overview (tile, alerts and header). Its icon is a thermometer and no heater is drawn for it (the header's thermometer alone); the mini card shows its humidity chip too.
 - **Status pill cut in the illustrated header** (« Sensors … », « Unavaila… »): a label that does not fit beside the title now goes whole under it.
-- **Overview tiles**: neutral background whatever the state (no more orange glow behind a zone that heats), a status dot in the corner of every tile (the zone's color while it heats or is on, amber on an alert, grey at rest) and a 10 px radius, like the summary tiles.
+- **Overview tiles**: neutral background whatever the state (no more orange glow behind a zone that heats), a status dot in the corner of every tile (the zone's color while it heats or is on, amber on an alert, grey at rest) and a 10 px radius, like the summary tiles and the stove and boiler tiles.
 - **No filled button**: every button of the cards (modes, presets, pilot wire orders, power levels, − / + and power, option toggles, the overview's quick actions, the confirmation's *Cancel*) is outlined on a see-through face, the active one in its accent color — the same buttons as the other ha-* cards, at the same height.
 - **Long choice labels cut** (« Frost protec… »): each choice button is as wide as its whole label, and a row whose labels do not fit wraps instead of cutting them.
 
