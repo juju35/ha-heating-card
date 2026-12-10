@@ -330,7 +330,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       m.online ? "" : "na",
       m.alerts.length ? "alert" : "",
     ].filter(Boolean);
-    const icon = m.heating ? "fire" : m.pilot ? PILOT_ICONS[m.pilot] : m.on ? "radiator" : "radiator_off";
+    const icon = this._zoneIcon(m, m.heating ? "fire" : m.pilot ? PILOT_ICONS[m.pilot] : m.on ? "radiator" : "radiator_off");
     const temp = m.cur != null ? `<b>${esc(this._temp(m.cur))}</b>` : "";
     const target = this._showTarget(m) ? `<small>→ ${esc(m.range ? this._targetText(m) : `${fmtNum(loc, m.target)}°`)}</small>` : "";
     const status = [m.status, m.presetText && !m.pilot ? m.presetText : ""].filter(Boolean).join(" · ");
@@ -355,6 +355,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     return (
       `<div class="${cls.join(" ")}" style="--zc:${m.color}"${open ? ` role="button" tabindex="0" data-action="open" data-zone="${i}"` : ""} aria-label="${esc(label)}">${heat}` +
       `${this._tileLook(m, icon)}${c.compact && m.alerts.length ? '<span class="adot"></span>' : ""}</div>` +
+      `<span class="sdot${m.alerts.length ? " warn" : m.online && (m.on || m.heating) ? " on" : ""}" aria-hidden="true"></span>` +
       `<div class="tname">${esc(z.name)}</div><div class="ttemp">${temp}${target}</div><div class="tsub">${esc(status)}</div>` +
       `<div class="tmore">${more.join("")}</div></div>`
     );

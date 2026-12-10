@@ -957,6 +957,30 @@ test("a zone of room sensors only is online while one of its sensors reads, neve
   assert.match(html(c), /title="Device offline: Cellar"/);
 });
 
+test("a zone of room sensors only shows a thermometer, no device, and its humidity on the mini card (#60)", () => {
+  const cellar = { name: "Cellar", temperature: "sensor.salle_de_bain_temperature", humidity: "sensor.salle_de_bain_humidite" };
+  const thermo = /<path d="M15 13V5A3 3 0 0 0 9 5V13/;
+  // Full card and mini card: the header's icon is a thermometer, the banner draws no device (its thermometer alone).
+  for (const Card of [hc.HeatingCard, hc.HeatingMiniCard]) {
+    const h = html(card({ title: "Cellar", zones: [cellar] }, mockHass(), Card));
+    assert.match(h, new RegExp(`class="badge"[^>]*>\\s*<svg[^>]*>${thermo.source}`), Card.name);
+    assert.doesNotMatch(h, /class="bdev/, Card.name);
+    // The classic header too, with no device picture.
+    const classic = html(card({ title: "Cellar", zones: [cellar], illustration: false }, mockHass(), Card));
+    assert.match(classic, new RegExp(`class="badge"><svg[^>]*>${thermo.source}`), Card.name);
+    assert.doesNotMatch(classic, /class="picture/, Card.name);
+  }
+  // The mini card keeps its humidity chip under the banner.
+  assert.match(html(card({ zones: [cellar] }, mockHass(), hc.HeatingMiniCard)), /<span>63 %<\/span>/);
+  // In a list (mini card rows, overview tile), its round icon is a thermometer; the banner draws a zone with a device.
+  const zones = [cellar, { name: "Office", entity: "climate.bureau_thermostat" }];
+  const mini = html(card({ zones }, mockHass(), hc.HeatingMiniCard));
+  assert.match(mini, new RegExp(`class="rbadge"><svg[^>]*>${thermo.source}`));
+  assert.match(mini, /class="bdev/);
+  const ov = html(card({ zones }, mockHass(), hc.HeatingOverviewCard));
+  assert.match(ov, new RegExp(`class="tbadge"><svg[^>]*>${thermo.source}`));
+});
+
 test("a zone with a thermostat or pilot wire radiators keeps its offline chip (#60)", () => {
   const hass = mockHass();
   for (const id of ["climate.salon_thermostat", "select.salle_de_bain_seche_serviettes"]) hass.states[id] = { ...hass.states[id], state: "unavailable" };
