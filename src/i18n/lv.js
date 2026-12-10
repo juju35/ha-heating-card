@@ -8,6 +8,7 @@ export default {
   st_off: "Izslēgts",
   st_paused: "Pauzēts",
   st_unavailable: "Nav pieejams",
+  st_sensors: "Tikai sensori",
   st_defrosting: "Atkausēšana",
   zones_heating: "Silda {n} no {total} zonām",
   zones_none: "{total} zonas, neviena nesilda",

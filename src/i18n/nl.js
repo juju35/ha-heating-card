@@ -8,6 +8,7 @@ export default {
   st_off: "Uit",
   st_paused: "Gepauzeerd",
   st_unavailable: "Niet beschikbaar",
+  st_sensors: "Alleen sensoren",
   st_defrosting: "Ontdooien",
   zones_heating: "{n} van {total} zones verwarmen",
   zones_none: "{total} zones, geen enkele verwarmt",

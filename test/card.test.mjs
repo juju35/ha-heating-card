@@ -919,3 +919,56 @@ test("heating_from: temperature — a thermostat stuck on idle heats while its r
   set({ hvac_action: "heating", current_temperature: 23, temperature: 22 });
   assert.equal(model(zone).heating, true);
 });
+
+test("a zone of room sensors only is online while one of its sensors reads, never heating (#60)", () => {
+  const T = "sensor.salle_de_bain_temperature";
+  const H = "sensor.salle_de_bain_humidite";
+  const cellar = { title: "Cellar", zones: [{ name: "Cellar", temperature: T, humidity: H }] };
+  const withStates = (s) => {
+    const hass = mockHass();
+    for (const [id, state] of Object.entries(s)) hass.states[id] = { ...hass.states[id], state };
+    return hass;
+  };
+  const model = (hass, Card = hc.HeatingCard) => {
+    const c = card(cellar, hass, Card);
+    return [c, c._model(c._zones()[0])];
+  };
+  let [c, m] = model(mockHass());
+  assert.deepEqual([m.online, m.on, m.heating, m.cur, m.status, m.color], [true, false, false, 21.6, "Sensors only", "var(--disabled-text-color, #9e9e9e)"]);
+  assert.doesNotMatch(html(c), /Device offline|Unavailable/);
+  assert.match(html(c), /<span>63 %<\/span>/);
+  // The mini card and the overview read it the same way.
+  for (const Card of [hc.HeatingMiniCard, hc.HeatingOverviewCard]) {
+    [c] = model(mockHass(), Card);
+    assert.doesNotMatch(html(c), /Device offline|Unavailable/, Card.name);
+    assert.match(html(c), /Sensors only/, Card.name);
+  }
+  // One sensor still reading keeps it online, whichever it is.
+  [, m] = model(withStates({ [T]: "unavailable" }));
+  assert.equal(m.online, true);
+  assert.equal(m.cur, null);
+  [, m] = model(withStates({ [H]: "unknown" }));
+  assert.equal(m.online, true);
+  // Offline only when all of them are, the chip opening its first sensor.
+  [c, m] = model(withStates({ [T]: "unavailable", [H]: "unavailable" }));
+  assert.deepEqual([m.online, m.status], [false, "Unavailable"]);
+  assert.match(html(c), new RegExp(`chip" data-entity="${T.replace(/\./g, "\\.")}"[^>]*title="Device offline"`));
+  [c] = model(withStates({ [T]: "unavailable", [H]: "unavailable" }), hc.HeatingOverviewCard);
+  assert.match(html(c), /title="Device offline: Cellar"/);
+});
+
+test("a zone with a thermostat or pilot wire radiators keeps its offline chip (#60)", () => {
+  const hass = mockHass();
+  for (const id of ["climate.salon_thermostat", "select.salle_de_bain_seche_serviettes"]) hass.states[id] = { ...hass.states[id], state: "unavailable" };
+  // The room sensors still read: the zone follows its thermostat or its radiator, not them.
+  const zones = [
+    { name: "Living room", entity: "climate.salon_thermostat", temperature: "sensor.salle_de_bain_temperature" },
+    { name: "Bathroom", pilot_wire: "select.salle_de_bain_seche_serviettes", temperature: "sensor.salle_de_bain_temperature" },
+  ];
+  const c = card({ zones }, hass);
+  for (const [i, id] of ["climate.salon_thermostat", "select.salle_de_bain_seche_serviettes"].entries()) {
+    const m = c._model(c._zones()[i]);
+    assert.deepEqual([m.online, m.status], [false, "Unavailable"], id);
+    assert.ok(m.chips.some((x) => x.includes(`data-entity="${id}"`) && x.includes("Device offline")), id);
+  }
+});

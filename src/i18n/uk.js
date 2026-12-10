@@ -8,6 +8,7 @@ export default {
   st_off: "Вимкнено",
   st_paused: "Пауза",
   st_unavailable: "Недоступно",
+  st_sensors: "Лише датчики",
   st_defrosting: "Розморожування",
   zones_heating: "Гріють {n} з {total} зон",
   zones_none: "{total} зон, жодна не гріє",

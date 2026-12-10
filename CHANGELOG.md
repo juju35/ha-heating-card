@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.1 - 2026-12-10
+
+### Fixes
+- **Zone of room sensors only** (#60): a zone with only `temperature` / `humidity` sensors (no thermostat, no pilot wire radiator) no longer always reads *Unavailable* with a *Device offline* chip. It now reads *Sensors only*, in the neutral color and never heating, and is offline only when all its sensors are unavailable — in the full card, the mini card and the overview (tile, alerts and header).
+
 ## 1.13.0 - 2026-12-04
 
 ### Features

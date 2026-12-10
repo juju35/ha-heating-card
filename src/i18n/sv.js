@@ -8,6 +8,7 @@ export default {
   st_off: "Av",
   st_paused: "Pausad",
   st_unavailable: "Inte tillgänglig",
+  st_sensors: "Endast sensorer",
   st_defrosting: "Avfrostar",
   zones_heating: "{n} av {total} zoner värmer",
   zones_none: "{total} zoner, ingen värmer",

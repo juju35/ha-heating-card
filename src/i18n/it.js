@@ -8,6 +8,7 @@ export default {
   st_off: "Spento",
   st_paused: "In pausa",
   st_unavailable: "Non disponibile",
+  st_sensors: "Solo sensori",
   st_defrosting: "Sbrinamento",
   zones_heating: "{n} zone su {total} in riscaldamento",
   zones_none: "{total} zone, nessuna in riscaldamento",
