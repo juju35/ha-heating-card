@@ -280,3 +280,12 @@ test("a thermostat included into a found zone reads its own room temperature, no
   const own = card({ zones: [{ name: "Bathroom", entity: id, temperature: "sensor.salle_de_bain_temperature" }] }, hass);
   assert.equal(own._model(own._zonesNow[0]).cur, 21.6);
 });
+
+test("a tap on a stove unfolds its zone: the stove section is drawn inside the overview", () => {
+  const c = card({ zones: [{ entity: "climate.poele_granules" }] });
+  assert.equal(c._zoomed, undefined);
+  click(c, { action: "open", zone: "0" });
+  assert.equal(c._zoomed, true);
+  assert.match(html(c), /class="section stove"/);
+  assert.match(html(c), /class="stile"/);
+});

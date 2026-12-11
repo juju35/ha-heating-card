@@ -1294,10 +1294,10 @@ export class HeatingCard extends HTMLElement {
       const pel = this._bar("pellets", z.ent.pellets, "pellets", this._t("pellets"), sv.pellets, sv.pelletsLow);
       const tiles = [
         ...this._boilerTiles(m),
-        this._tile("thermometer", this._t("flue_gas"), sv.flue, z.ent.flue_gas),
-        this._tile("fan", this._t("stove_fan"), sv.fan, z.ent.stove_fan),
-        this._tile("pellets", this._t("pellets"), sv.pelletsText, z.ent.pellets),
-        this._tile("fire", this._t("ignitions"), sv.ignitions != null ? fmtNum(this._locale(), sv.ignitions, 0) : null, z.ent.ignitions),
+        this._statTile("thermometer", this._t("flue_gas"), sv.flue, z.ent.flue_gas),
+        this._statTile("fan", this._t("stove_fan"), sv.fan, z.ent.stove_fan),
+        this._statTile("pellets", this._t("pellets"), sv.pelletsText, z.ent.pellets),
+        this._statTile("fire", this._t("ignitions"), sv.ignitions != null ? fmtNum(this._locale(), sv.ignitions, 0) : null, z.ent.ignitions),
       ].join("");
       body = `${phases}${power}${pel}${tiles ? `<div class="stiles">${tiles}</div>` : ""}`;
     }
@@ -1313,7 +1313,7 @@ export class HeatingCard extends HTMLElement {
   }
 
   // A reading as a tile, opening its entity; "" without a value.
-  _tile(icon, label, value, ent) {
+  _statTile(icon, label, value, ent) {
     return value == null || value === "" ? "" : `<div class="stile"${ent ? ` data-entity="${esc(ent)}" role="button" tabindex="0"` : ""}><span class="sl">${svgIcon(icon)}${esc(label)}</span><span class="sv">${esc(value)}</span></div>`;
   }
 
@@ -1323,10 +1323,10 @@ export class HeatingCard extends HTMLElement {
     if (!b) return [];
     const e = m.z.ent;
     return [
-      this._tile("thermometer", this._t("flow_temp"), b.flow, e.flow_temp),
-      this._tile("thermometer", this._t("return_temp"), b.ret, e.return_temp),
-      this._tile("fire", this._t("modulation"), b.modulation, e.modulation || e.burner),
-      this._tile("gauge", this._t("pressure"), b.pressure, e.pressure),
+      this._statTile("thermometer", this._t("flow_temp"), b.flow, e.flow_temp),
+      this._statTile("thermometer", this._t("return_temp"), b.ret, e.return_temp),
+      this._statTile("fire", this._t("modulation"), b.modulation, e.modulation || e.burner),
+      this._statTile("gauge", this._t("pressure"), b.pressure, e.pressure),
     ];
   }
 
@@ -1337,7 +1337,7 @@ export class HeatingCard extends HTMLElement {
     const closed = this._isCollapsed("boiler");
     let body = "";
     if (!closed) {
-      const tiles = [...this._boilerTiles(m), this._tile("fuel", this._t("fuel"), b.fuelText, z.ent.fuel)].join("");
+      const tiles = [...this._boilerTiles(m), this._statTile("fuel", this._t("fuel"), b.fuelText, z.ent.fuel)].join("");
       body = `${this._bar("fuel", z.ent.fuel, "fuel", this._t("fuel"), b.fuel, b.fuelLow)}${tiles ? `<div class="stiles">${tiles}</div>` : ""}`;
     }
     if (!body && !closed) return "";
