@@ -218,8 +218,6 @@ export const NO_WATCH = Object.freeze({ battery: [], connectivity: [], devices: 
 // A heating thermostat: a climate entity that heats and cannot cool, dry or only blow (those are air conditioners,
 // for ha-climate-air-card).
 export const isThermostat = (st) => {
-  // A climate entity that only sets a fan speed (supported_features: FAN_MODE) is a duct of the stove, not a thermostat.
-  if (st?.attributes?.supported_features === 8) return false;
   const modes = st?.attributes?.hvac_modes || [];
   return modes.some((m) => m === "heat" || m === "auto" || m === "heat_cool") && !modes.some((m) => m === "cool" || m === "dry" || m === "fan_only");
 };
@@ -267,6 +265,16 @@ export const withScheduler = (zone, hass, ids, targets) => {
 // thermostat, all its pilot wire radiators, its temperature and humidity sensors when there is no thermostat, and its
 // schedule helper), in the order of the area registry; a thermostat beyond the first of its area, and entities
 // without an area, get a zone of their own. Hidden and configuration entities are left out.
+// A climate entity that only sets a fan speed (supported_features: FAN_MODE) beside a thermostat of its own device: a duct
+// of the stove (Agua IOT's canalizations), not a zone. Alone on its device, it stays what it was.
+export const isFanOnly = (st) => st?.attributes?.supported_features === 8;
+export const isDuct = (hass, id) => {
+  const dev = deviceOf(hass, id);
+  return isFanOnly(hass.states[id]) && !!dev && deviceEntities(hass, dev).some((e) => e.entity_id !== id && e.entity_id.startsWith("climate.") && !isFanOnly(hass.states[e.entity_id]));
+};
+// The integration whose stoves keep their power level as the climate entity's fan mode.
+export const AGUA_IOT = /agua.?iot/;
+
 export const discoverZones = (hass) =>
   memo(hass, "zones", () => {
     const shown = (id) => {
@@ -274,7 +282,7 @@ export const discoverZones = (hass) =>
       return !e?.hidden && !(e?.entity_category && !id.startsWith("select."));
     };
     const ids = Object.keys(hass.states).filter(shown);
-    const thermostats = ids.filter((id) => id.startsWith("climate.") && isThermostat(hass.states[id]));
+    const thermostats = ids.filter((id) => id.startsWith("climate.") && isThermostat(hass.states[id]) && !isDuct(hass, id));
     // The selects of an air conditioner or a fan (a mode select whose options read like pilot wire orders) are theirs,
     // not a pilot wire radiator's: ha-climate-air-card's.
     const notHeating = new Set(

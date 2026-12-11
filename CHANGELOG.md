@@ -8,7 +8,7 @@
 
 ### Fixes
 - **Overview: a tap on a stove or a boiler opens nothing**: the overview's own `_tile` method replaced the one drawing a stove's readings (flue gas, fan, ignitions, boiler water), so unfolding such a zone failed; the readings' method has its own name now.
-- **A stove's ducts no longer get a zone each**: a climate entity that only sets a fan speed (the *Canalization* entities of Agua IOT) is not a thermostat.
+- **A stove's ducts no longer get a zone each**: a climate entity that only sets a fan speed (the *Canalization* entities of Agua IOT), beside a thermostat of its own device, is no zone; alone on its device it stays one.
 
 ## 1.13.0 - 2026-12-04
 

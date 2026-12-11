@@ -660,12 +660,22 @@ test("a pressed power level or fan speed shows it is taken into account until th
   assert.doesNotMatch(html(f), /seg pending/);
 });
 
-test("a climate entity that only sets a fan speed is not a thermostat: a stove's ducts are no zones", () => {
-  assert.equal(hc.isThermostat({ attributes: { hvac_modes: ["heat"], supported_features: 8 } }), false);
-  assert.equal(hc.isThermostat({ attributes: { hvac_modes: ["heat", "off"], supported_features: 393 } }), true);
+test("a climate entity that only sets a fan speed beside its device's thermostat is a duct, not a zone", () => {
   const ids = hc.discoverZones(aguaHass()).map((z) => z.entity);
   assert.ok(ids.includes("climate.poele_maison"));
   assert.ok(!ids.includes("climate.poele_maison_canalization_1"));
+  // Alone on its device, or on none, it stays a zone as it was.
+  const lone = mockHass();
+  lone.states["climate.lone"] = { entity_id: "climate.lone", state: "heat", attributes: { hvac_modes: ["heat"], supported_features: 8 }, last_changed: "", last_updated: "" };
+  assert.ok(hc.discoverZones(lone).some((z) => z.entity === "climate.lone"));
+});
+
+test("the fan mode dropdown is hidden only for an Agua IOT stove whose fan modes are its power levels", () => {
+  const dropdown = (h) => /data-service="set_fan_mode"/.test(html(card({ entity: "climate.poele_maison" }, h)));
+  assert.equal(dropdown(aguaHass()), false);
+  const other = aguaHass();
+  other.entities["climate.poele_maison"] = { ...other.entities["climate.poele_maison"], platform: "palazzetti" };
+  assert.equal(dropdown(other), true);
 });
 
 test("underfloor heating, towel rails and boilers: found from their integration, brand or name", () => {

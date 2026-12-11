@@ -4,7 +4,7 @@ import { svgIcon } from "./icons.js";
 import { BOOST, HEAT, IDLE, MODE_COLORS, MODE_ICONS, PILOT_COLORS } from "./colors.js";
 import { COMFORT_TAGS, PILOT_ICONS, PILOT_ORDER, pilotMode, presetIcon, presetKey } from "./presets-pilot-wire.js";
 import { BATTERY_LOW, CLIMATE_FAN_MODE, LEVEL_WAIT, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
-import { BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, nameOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
+import { AGUA_IOT, BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, isFanOnly, nameOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
 import { SCHEDULES, fetchWeek, isScheduler, schedulerWeek, weekNow } from "./schedules.js";
 import { art, variantOf } from "./illustrations.js";
 import { BANNER_DEVICES, BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme } from "./illustrated-header.js";
@@ -770,7 +770,7 @@ export class HeatingCard extends HTMLElement {
     const hass = this._hass;
     const fans = fs ? [] : deviceEntities(hass, deviceOf(hass, z.id))
       .map((d) => d.entity_id)
-      .filter((id) => id !== z.id && id.startsWith("climate.") && this._st(id)?.attributes.supported_features === 8 && !unavailable(this._st(id)))
+      .filter((id) => id !== z.id && id.startsWith("climate.") && isFanOnly(this._st(id)) && !unavailable(this._st(id)))
       .map((id) => {
         const f = this._st(id).attributes;
         const options = Array.isArray(f.fan_modes) ? f.fan_modes.map(String) : [];
@@ -1194,8 +1194,8 @@ export class HeatingCard extends HTMLElement {
     const attr = (flag, key, list, service) => {
       const options = a[list] || [];
       if (!(f & flag) || options.length < 2) return "";
-      // A stove whose fan modes are its power levels (Agua IOT) has them as buttons already.
-      const levels = key === "fan_mode" && stove?.power?.id ? this._powerLevels(stove.power) : null;
+      // An Agua IOT stove's fan modes are its power levels, shown as buttons already.
+      const levels = key === "fan_mode" && stove?.power?.id && AGUA_IOT.test(this._hass.entities?.[z.id]?.platform || "") ? this._powerLevels(stove.power) : null;
       if (levels && levels.length === options.length && levels.every((l, i) => l === String(options[i]))) return "";
       const text = (o) => this._hass.formatEntityAttributeValue?.(this._st(z.id), key, o) || humanize(o);
       return field(this._t(key), `data-action="attr" data-service="${service}" data-attr="${key}"`, options, a[key], text);
