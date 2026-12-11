@@ -579,6 +579,95 @@ test("a stove in alarm or low on pellets raises an alert", () => {
   assert.match(h, /chip warn[^>]*>[\s\S]*Low pellets/);
 });
 
+// A Klover stove on Agua IOT (Micronova board): its status, alarm and flame temperature sensors, its power number, its
+// fan on the climate entity and a fan-only climate entity per duct, as the integration creates them.
+const aguaHass = (status = "WORK", alarm = "0") => {
+  const base = mockHass();
+  const states = { ...base.states };
+  const entities = { ...base.entities };
+  const add = (id, state, attributes = {}) => {
+    states[id] = { entity_id: id, state, attributes, last_changed: "", last_updated: "" };
+    entities[id] = { entity_id: id, device_id: "agua_stove", platform: "aguaiot", translation_key: null, area_id: null };
+  };
+  add("climate.poele_maison", "heat", { friendly_name: "Poêle maison", hvac_modes: ["heat", "off"], hvac_action: "heating", current_temperature: 21, temperature: 20, min_temp: 7, max_temp: 40, fan_mode: "5", fan_modes: ["1", "2", "3", "4", "5"], supported_features: 393 });
+  add("climate.poele_maison_canalization_1", "heat", { friendly_name: "Poêle maison Canalization 1", hvac_modes: ["heat"], hvac_action: "heating", fan_mode: "5", fan_modes: ["OFF", "1", "2", "3", "4", "5", "A"], supported_features: 8 });
+  add("climate.poele_maison_canalization_2", "unavailable", { friendly_name: "Poêle maison Canalization 2", hvac_modes: ["off"], fan_modes: ["OFF", "1", "2", "3", "4", "5", "A"], supported_features: 8 });
+  add("sensor.poele_maison_status", status, { device_class: "enum", friendly_name: "Poêle maison Status", options: ["ALARM", "CHECK UP", "CLEANING", "FINAL CLEANING", "FLAME LIGHT", "LOAD PELLET", "OFF", "STAND-BY", "WORK"] });
+  add("sensor.poele_maison_alarm", alarm, { device_class: "enum", friendly_name: "Poêle maison Alarm" });
+  add("sensor.poele_maison_flame_temperature", "284", { device_class: "temperature", unit_of_measurement: "°C", friendly_name: "Poêle maison Flame Temperature" });
+  add("sensor.poele_maison_real_power", "1", { friendly_name: "Poêle maison Real Power" });
+  add("number.poele_maison_power", "5", { min: 1, max: 5, step: 1, friendly_name: "Poêle maison Power" });
+  const devices = { ...base.devices, agua_stove: { id: "agua_stove", name: "Poêle maison", manufacturer: "Micronova", model: "OBLO' - OBA", area_id: "living_room", name_by_user: null } };
+  return { ...base, states, entities, devices };
+};
+
+test("a Klover stove on Agua IOT: found from its integration, its phases, power, flame temperature and fan", () => {
+  assert.equal(hc.guessVariant("aguaiot Micronova OBLO' - OBA Poêle maison"), "stove");
+  assert.equal(hc.guessVariant("Klover stove"), "stove");
+  for (const [text, phase] of [["WORK", "burning"], ["FLAME LIGHT", "ignition"], ["CHECK UP", "ignition"], ["LOAD PELLET", "ignition"], ["CLEANING", "cooling"], ["FINAL CLEANING", "cooling"], ["STAND-BY", "standby"], ["OFF", "off"], ["ALARM", "alarm"]])
+    assert.equal(hc.stovePhase(text), phase, text);
+  const h = html(card({ entity: "climate.poele_maison" }, aguaHass()));
+  assert.match(h, /class="phase on" aria-current="step">Burning/);
+  assert.match(h, /data-action="stove_power" data-value="5"[^>]*aria-pressed="true"/);
+  assert.match(h, /Flue gas[\s\S]*284 °C/);
+  // The fan speeds of a duct (a fan-only climate entity) are buttons, as the power levels are, and set its fan mode; the
+  // stove's own fan mode is its power level, not a fan.
+  assert.match(h, /data-action="stove_fan" data-value="A" data-entity="climate.poele_maison_canalization_1"[^>]*aria-pressed="false"/);
+  assert.match(h, /data-action="stove_fan" data-value="5" data-entity="climate.poele_maison_canalization_1"[^>]*aria-pressed="true"/);
+  assert.doesNotMatch(h, /data-action="stove_fan"[^>]*data-entity="climate.poele_maison"/);
+  // ... and it is not offered a second time as a dropdown.
+  assert.doesNotMatch(h, /data-service="set_fan_mode"/);
+  const c = card({ entity: "climate.poele_maison" }, aguaHass());
+  click(c, { action: "stove_fan", value: "3", entity: "climate.poele_maison_canalization_1", zone: "0" });
+  assert.deepEqual(plain(c.calls.at(-1)), ["climate", "set_fan_mode", { entity_id: "climate.poele_maison_canalization_1", fan_mode: "3" }]);
+  // No alarm while it says 0, or a row of dashes.
+  assert.doesNotMatch(h, /chip warn/);
+  assert.doesNotMatch(html(card({ entity: "climate.poele_maison" }, aguaHass("WORK", "--------"))), /chip warn/);
+  assert.match(html(card({ entity: "climate.poele_maison" }, aguaHass("ALARM", "AL 03"))), /chip warn[^>]*>[\s\S]*AL 03/);
+  assert.match(html(card({ entity: "climate.poele_maison" }, aguaHass("FLAME LIGHT"))), /class="phase on" aria-current="step">Ignition/);
+});
+
+test("a pressed power level or fan speed shows it is taken into account until the stove reports it", async () => {
+  const hass = aguaHass();
+  const c = card({ entity: "climate.poele_maison" }, hass);
+  assert.doesNotMatch(html(c), /class="seg[^"]*pending/);
+  click(c, { action: "stove_power", value: "3", entity: "number.poele_maison_power", zone: "0" });
+  assert.match(html(c), /class="seg pending" aria-busy="true" data-action="stove_power" data-value="3"/);
+  // The stove still says 5: the press stays marked; the fan's buttons are untouched.
+  assert.doesNotMatch(html(c), /data-action="stove_fan"[^>]*aria-busy/);
+  c.hass = aguaHass();
+  assert.match(html(c), /class="seg pending" aria-busy="true" data-action="stove_power" data-value="3"/);
+  // It reports 3: nothing is pending any more, the level is on.
+  const done = aguaHass();
+  done.states["number.poele_maison_power"] = { ...done.states["number.poele_maison_power"], state: "3" };
+  c.hass = done;
+  assert.doesNotMatch(html(c), /class="seg[^"]*pending/);
+  assert.match(html(c), /class="seg on" data-action="stove_power" data-value="3"/);
+  // The power button: pending until the zone reports its new state.
+  const p = card({ entity: "climate.poele_maison" }, aguaHass());
+  click(p, { action: "power", zone: "0" });
+  assert.match(html(p), /class="round power on pending" aria-busy="true"/);
+  const off = aguaHass();
+  off.states["climate.poele_maison"] = { ...off.states["climate.poele_maison"], state: "off" };
+  p.hass = off;
+  assert.doesNotMatch(html(p), /round power[^"]*pending/);
+  // A refused call clears the mark.
+  const f = card({ entity: "climate.poele_maison" }, aguaHass());
+  f._hass.callService = () => Promise.reject(new Error("refused"));
+  click(f, { action: "stove_fan", value: "2", entity: "climate.poele_maison_canalization_1", zone: "0" });
+  assert.match(html(f), /seg pending/);
+  await tick(5);
+  assert.doesNotMatch(html(f), /seg pending/);
+});
+
+test("a climate entity that only sets a fan speed is not a thermostat: a stove's ducts are no zones", () => {
+  assert.equal(hc.isThermostat({ attributes: { hvac_modes: ["heat"], supported_features: 8 } }), false);
+  assert.equal(hc.isThermostat({ attributes: { hvac_modes: ["heat", "off"], supported_features: 393 } }), true);
+  const ids = hc.discoverZones(aguaHass()).map((z) => z.entity);
+  assert.ok(ids.includes("climate.poele_maison"));
+  assert.ok(!ids.includes("climate.poele_maison_canalization_1"));
+});
+
 test("underfloor heating, towel rails and boilers: found from their integration, brand or name", () => {
   for (const [text, v] of [
     ["oekofen Pellematic", "pellet_boiler"],

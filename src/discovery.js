@@ -39,7 +39,7 @@ export const ROLES = {
   stove_power: { domain: "number", keys: ["power_level", "heating_power", "combustion_power"], id: /(power_level|heating_power|combustion|flame_power|puissance|leistung|potencia|potenza|_power)$/ },
   pellets: { domain: "sensor", keys: ["pellet_level", "pellet_quantity"], id: /(pellet|granul|hopper|tremie|tank_level|vorrat)/ },
   pellets_low: { domain: "binary_sensor", id: /(pellet|granul|reserve|hopper)/ },
-  flue_gas: { domain: "sensor", keys: ["flue_gas_temperature", "exhaust_temperature", "smoke_temperature"], id: /(flue|fume|smoke|exhaust|abgas|humos|fumi|rook|chimney)/ },
+  flue_gas: { domain: "sensor", keys: ["flue_gas_temperature", "exhaust_temperature", "smoke_temperature"], id: /(flue|fume|smoke|exhaust|abgas|humos|fumi|rook|chimney|flame_temp)/ },
   stove_fan: { domain: ["number", "fan", "select"], id: /(fan|ventil|ventola|ventilador|soufflerie|geblaese)/ },
   stove_alarm: { domain: ["sensor", "binary_sensor"], keys: ["alarm", "error", "last_alarm"], id: /(alarm|error|fault|erreur|fehler|stoerung|allarme|averia)/ },
   ignitions: { domain: "sensor", id: /(ignition|allumage|zuendung|encendido|accensioni)/ },
@@ -83,7 +83,7 @@ export const stovePhase = (text) => {
   if (!t || t === "unknown" || t === "unavailable") return null;
   if (/alarm|error|fault|erreur|fehler|allarme|block|failure/.test(t)) return "alarm";
   if (/cool|extinc|refroid|abk[uü]hl|spegn|apagando|shut|stopping|cleaning|nettoy/.test(t)) return "cooling";
-  if (/ignit|allum|z[uü]nd|encend|accens|start|pre.?heat|heating.?up|warm.?up|load/.test(t)) return "ignition";
+  if (/ignit|allum|z[uü]nd|encend|accens|start|pre.?heat|heating.?up|warm.?up|load|flame.?light|check.?up/.test(t)) return "ignition";
   if (/stand.?by|veille|wait|idle|bereit|attesa|espera|^off$|^aus$|apagad|spent|eteint|éteint|^0$/.test(t)) return t === "off" || t === "0" || /apagad|spent|eteint|éteint|^aus$/.test(t) ? "off" : "standby";
   if (/burn|flame|work|modul|combust|run|marche|brenn|funcion|lavoro|power|heat|^on$|normal|eco/.test(t)) return "burning";
   return null;
@@ -218,6 +218,8 @@ export const NO_WATCH = Object.freeze({ battery: [], connectivity: [], devices: 
 // A heating thermostat: a climate entity that heats and cannot cool, dry or only blow (those are air conditioners,
 // for ha-climate-air-card).
 export const isThermostat = (st) => {
+  // A climate entity that only sets a fan speed (supported_features: FAN_MODE) is a duct of the stove, not a thermostat.
+  if (st?.attributes?.supported_features === 8) return false;
   const modes = st?.attributes?.hvac_modes || [];
   return modes.some((m) => m === "heat" || m === "auto" || m === "heat_cool") && !modes.some((m) => m === "cool" || m === "dry" || m === "fan_only");
 };

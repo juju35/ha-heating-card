@@ -9,6 +9,8 @@ export const CLIMATE_TURN_OFF = 128;
 export const CLIMATE_SWING_HORIZONTAL = 512;
 // A radiator valve's battery at or under this level (%) is flagged.
 export const BATTERY_LOW = 15;
+// How long a pressed level stays marked as pending without the entity reporting it (ms).
+export const LEVEL_WAIT = 30000;
 // Taps on − / + (and arrow keys on the target): the service is called once they stop for this long.
 export const TEMP_DEBOUNCE = 900;
 // Once sent, a target stays on screen until the entity reports it, or for this long at most (a device that rounds it).
