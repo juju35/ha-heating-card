@@ -1,4 +1,5 @@
 // ── Discovery ──────────────────────────────────────────────────────────────────────────────────────────────────
+import { CLIMATE_FAN_MODE, CLIMATE_TURN_OFF, CLIMATE_TURN_ON } from "./feature-flags-timings.js";
 import { pilotMode } from "./presets-pilot-wire.js";
 
 export const dc = (cls) => (st) => st?.attributes.device_class === cls;
@@ -267,7 +268,11 @@ export const withScheduler = (zone, hass, ids, targets) => {
 // without an area, get a zone of their own. Hidden and configuration entities are left out.
 // A climate entity that only sets a fan speed (supported_features: FAN_MODE) beside a thermostat of its own device: a duct
 // of the stove (Agua IOT's canalizations), not a zone. Alone on its device, it stays what it was.
-export const isFanOnly = (st) => st?.attributes?.supported_features === 8;
+// FAN_MODE set, and no feature beyond it and TURN_OFF / TURN_ON (128, 256): no target temperature, preset or mode.
+export const isFanOnly = (st) => {
+  const f = Number(st?.attributes?.supported_features) || 0;
+  return (f & CLIMATE_FAN_MODE) !== 0 && (f & ~(CLIMATE_FAN_MODE | CLIMATE_TURN_OFF | CLIMATE_TURN_ON)) === 0;
+};
 export const isDuct = (hass, id) => {
   const dev = deviceOf(hass, id);
   return isFanOnly(hass.states[id]) && !!dev && deviceEntities(hass, dev).some((e) => e.entity_id !== id && e.entity_id.startsWith("climate.") && !isFanOnly(hass.states[e.entity_id]));

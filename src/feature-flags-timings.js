@@ -6,6 +6,7 @@ export const CLIMATE_FAN_MODE = 8;
 export const CLIMATE_PRESET = 16;
 export const CLIMATE_SWING = 32;
 export const CLIMATE_TURN_OFF = 128;
+export const CLIMATE_TURN_ON = 256;
 export const CLIMATE_SWING_HORIZONTAL = 512;
 // A radiator valve's battery at or under this level (%) is flagged.
 export const BATTERY_LOW = 15;

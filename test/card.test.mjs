@@ -670,6 +670,23 @@ test("a climate entity that only sets a fan speed beside its device's thermostat
   assert.ok(hc.discoverZones(lone).some((z) => z.entity === "climate.lone"));
 });
 
+test("a fan-only climate entity is told by its feature bits, on / off included", () => {
+  const st = (supported_features) => ({ attributes: { supported_features } });
+  // FAN_MODE alone, or with TURN_OFF / TURN_ON (8 + 128 + 256 = 392): a duct.
+  for (const f of [8, 136, 264, 392]) assert.equal(hc.isFanOnly(st(f)), true, String(f));
+  // A target temperature, a preset, a swing or no fan mode at all: a thermostat, not a duct.
+  for (const f of [0, 1, 9, 24, 40, 393, 128, undefined]) assert.equal(hc.isFanOnly(st(f)), false, String(f));
+  // A duct that gains on / off stays a duct; one that gains a target temperature becomes a zone.
+  const ductAt = (f) => {
+    const h = aguaHass();
+    const id = "climate.poele_maison_canalization_1";
+    h.states[id] = { ...h.states[id], attributes: { ...h.states[id].attributes, supported_features: f } };
+    return hc.discoverZones(h).map((z) => z.entity).includes(id);
+  };
+  assert.equal(ductAt(392), false);
+  assert.equal(ductAt(9), true);
+});
+
 test("the fan mode dropdown is hidden only for an Agua IOT stove whose fan modes are its power levels", () => {
   const dropdown = (h) => /data-service="set_fan_mode"/.test(html(card({ entity: "climate.poele_maison" }, h)));
   assert.equal(dropdown(aguaHass()), false);
