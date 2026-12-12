@@ -1020,3 +1020,52 @@ test("visual editor: labels and lists translated again once the language's trans
     Object.assign(hc.STRINGS.fr, fr);
   }
 });
+
+// Versatile Thermostat's timed preset (#62): a preset for a while, VTherm restoring the previous one afterwards.
+const vtherm = (attrs = {}) => {
+  const h = mockHass({ "climate.salon_thermostat": attrs });
+  h.entities = { ...h.entities, "climate.salon_thermostat": { ...h.entities["climate.salon_thermostat"], platform: "versatile_thermostat" } };
+  h.services = { versatile_thermostat: { set_timed_preset: {}, cancel_timed_preset: {} } };
+  return h;
+};
+
+test("timed preset: a timer beside the presets of a Versatile Thermostat, a popup at the top, Start calls VTherm (#62)", async () => {
+  // Another thermostat: no timer
+  assert.doesNotMatch(html(card({ entity: "climate.salon_thermostat" })), /data-action="timer"/);
+  const c = card({ entity: "climate.salon_thermostat" }, vtherm());
+  assert.match(html(c), /class="round timer" data-action="timer"/);
+  click(c, { action: "timer", zone: "0" });
+  await tick();
+  const pop = html(c);
+  assert.match(pop, /class="modal timed"/);
+  assert.match(pop, /data-action="timer_preset" data-value="boost"[^>]*aria-pressed="true"/);
+  assert.match(pop, /data-action="timer_minutes" data-value="30"[^>]*aria-pressed="true"/);
+  click(c, { action: "timer_minutes", value: "60", zone: "0" });
+  click(c, { action: "timer_preset", value: "eco", zone: "0" });
+  click(c, { action: "timer_start", zone: "0" });
+  await tick();
+  assert.deepEqual(plain(c.calls.at(-1)), ["versatile_thermostat", "set_timed_preset", { entity_id: "climate.salon_thermostat", preset: "eco", duration_minutes: 60 }]);
+  assert.doesNotMatch(html(c), /class="modal timed"/);
+  // `timed_preset_durations` and `timed_preset_presets`; `show_timed_preset: false` hides it
+  const d = card({ entity: "climate.salon_thermostat", timed_preset_durations: [10, 45], timed_preset_presets: ["boost"] }, vtherm());
+  click(d, { action: "timer", zone: "0" });
+  await tick();
+  assert.deepEqual([...html(d).matchAll(/data-action="timer_minutes" data-value="(\d+)"/g)].map((x) => x[1]), ["10", "45"]);
+  assert.deepEqual([...html(d).matchAll(/data-action="timer_preset" data-value="(\w+)"/g)].map((x) => x[1]), ["boost"]);
+  assert.doesNotMatch(html(card({ entity: "climate.salon_thermostat", show_timed_preset: false }, vtherm())), /data-action="timer"/);
+});
+
+test("timed preset running: its time left in the status, the timer lit, Stop now cancels it (#62)", async () => {
+  const h = vtherm({ preset_mode: "boost", timed_preset_manager: { is_active: true, preset: "boost", original_preset: "comfort", remaining_time_min: 23 } });
+  const c = card({ entity: "climate.salon_thermostat" }, h);
+  assert.match(html(c), /23 min left/);
+  assert.match(html(c), /class="round timer on"/);
+  click(c, { action: "timer", zone: "0" });
+  await tick();
+  assert.match(html(c), /Boost on, 23 min left/);
+  click(c, { action: "timer_stop", zone: "0" });
+  assert.deepEqual(plain(c.calls.at(-1)), ["versatile_thermostat", "cancel_timed_preset", { entity_id: "climate.salon_thermostat" }]);
+  // The mini card: the timer beside − / +
+  const mini = card({ entity: "climate.salon_thermostat" }, vtherm(), hc.HeatingMiniCard);
+  assert.match(html(mini), /class="mcontrols">.*data-action="timer"/s);
+});

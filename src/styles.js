@@ -195,6 +195,24 @@ export const BASE_STYLE = `${ART_STYLE}
     .st { flex: none; padding: 4px; position: relative; }
     .st .stt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   }
+  /* A popup at the top of the card: the overview's confirmation of a quick action, the timed preset (#62). */
+  ha-card { position: relative; }
+  ha-card.dialog-open { min-height: 190px; }
+  ha-card.dialog-open:has(.modal.timed) { min-height: 330px; }
+  .backdrop { position: absolute; inset: 0; z-index: 9; display: flex; align-items: flex-start; justify-content: center; padding-top: 12px;
+              box-sizing: border-box; background: rgba(0,0,0,.45); border-radius: inherit; }
+  .modal { width: min(92%, 340px); max-height: calc(100% - 24px); overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 16px;
+           border-radius: 14px; background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+  .msg { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; line-height: 1.4; }
+  .msg .icon { width: 22px; height: 22px; color: var(--ac); }
+  .mzones { font-size: 13px; line-height: 1.4; color: var(--primary-text-color); }
+  .mskip { font-size: 12px; line-height: 1.4; color: var(--secondary-text-color); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; flex-wrap: wrap; }
+  .modal .mlabel { font-size: 12px; color: var(--secondary-text-color); margin-bottom: -4px; }
+  .modal.timed .msg .icon { color: var(--hc-color); }
+  /* Cancel outlined, Apply in the order's color (see the buttons above). */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 5px 11px; border-radius: 18px; font-size: 13px; font-weight: 500; }
+  .btn .icon { width: 18px; height: 18px; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 `;
 
@@ -414,8 +432,6 @@ export const MINI_STYLE = `
 // quick action opens at the top of the card (as in ha-vacuum-card).
 export const OVERVIEW_STYLE = `
   :host { --hc-natural-width: 400px; }
-  ha-card.overview { position: relative; }
-  ha-card.dialog-open { min-height: 190px; }
   .overview .header { margin-bottom: 0; }
   :is(.tile, .act, .btn):focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
   /* Summary: zones heating, average temperature (coldest – warmest), average target. */
@@ -514,19 +530,6 @@ export const OVERVIEW_STYLE = `
   .compact .tbadge.tpic, .compact .tpic .picture { width: 30px; height: 35px; }
   .compact .ttemp b { font-size: 14px; }
   .compact .ttemp small, .compact .tsub, .compact .tmore, .compact .heat { display: none; }
-  /* Confirmation of a quick action, at the top of the card. */
-  .backdrop { position: absolute; inset: 0; z-index: 9; display: flex; align-items: flex-start; justify-content: center; padding-top: 12px;
-              box-sizing: border-box; background: rgba(0,0,0,.45); border-radius: inherit; }
-  .modal { width: min(92%, 340px); max-height: calc(100% - 24px); overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 16px;
-           border-radius: 14px; background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); box-shadow: 0 8px 30px rgba(0,0,0,.4); }
-  .msg { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; line-height: 1.4; }
-  .msg .icon { width: 22px; height: 22px; color: var(--ac); }
-  .mzones { font-size: 13px; line-height: 1.4; color: var(--primary-text-color); }
-  .mskip { font-size: 12px; line-height: 1.4; color: var(--secondary-text-color); }
-  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
-  /* Cancel outlined, Apply in the order's color (see the buttons above). */
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 5px 11px; border-radius: 18px; font-size: 13px; font-weight: 500; }
-  .btn .icon { width: 18px; height: 18px; }
   /* Narrow: the quick actions keep their icon (their label stays in the tooltip and for screen readers), then the
      summary stacks. */
   @container (max-width: 360px) {
