@@ -8,6 +8,7 @@ export default {
   st_off: "Oprit",
   st_paused: "În pauză",
   st_unavailable: "Indisponibil",
+  st_sensors: "Doar senzori",
   st_defrosting: "Dezghețare",
   zones_heating: "{n} din {total} zone încălzesc",
   zones_none: "{total} zone, niciuna nu încălzește",

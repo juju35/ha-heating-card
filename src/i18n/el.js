@@ -8,6 +8,7 @@ export default {
   st_off: "Απενεργοποιημένο",
   st_paused: "Σε παύση",
   st_unavailable: "Μη διαθέσιμο",
+  st_sensors: "Μόνο αισθητήρες",
   st_defrosting: "Απόψυξη",
   zones_heating: "Θερμαίνουν {n} από {total} ζώνες",
   zones_none: "{total} ζώνες, καμία δεν θερμαίνει",

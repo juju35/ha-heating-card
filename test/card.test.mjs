@@ -919,3 +919,104 @@ test("heating_from: temperature — a thermostat stuck on idle heats while its r
   set({ hvac_action: "heating", current_temperature: 23, temperature: 22 });
   assert.equal(model(zone).heating, true);
 });
+
+test("a zone of room sensors only is online while one of its sensors reads, never heating (#60)", () => {
+  const T = "sensor.salle_de_bain_temperature";
+  const H = "sensor.salle_de_bain_humidite";
+  const cellar = { title: "Cellar", zones: [{ name: "Cellar", temperature: T, humidity: H }] };
+  const withStates = (s) => {
+    const hass = mockHass();
+    for (const [id, state] of Object.entries(s)) hass.states[id] = { ...hass.states[id], state };
+    return hass;
+  };
+  const model = (hass, Card = hc.HeatingCard) => {
+    const c = card(cellar, hass, Card);
+    return [c, c._model(c._zones()[0])];
+  };
+  let [c, m] = model(mockHass());
+  assert.deepEqual([m.online, m.on, m.heating, m.cur, m.status, m.color], [true, false, false, 21.6, "Sensors only", "var(--disabled-text-color, #9e9e9e)"]);
+  assert.doesNotMatch(html(c), /Device offline|Unavailable/);
+  assert.match(html(c), /<span>63 %<\/span>/);
+  // The mini card and the overview read it the same way.
+  for (const Card of [hc.HeatingMiniCard, hc.HeatingOverviewCard]) {
+    [c] = model(mockHass(), Card);
+    assert.doesNotMatch(html(c), /Device offline|Unavailable/, Card.name);
+    assert.match(html(c), /Sensors only/, Card.name);
+  }
+  // One sensor still reading keeps it online, whichever it is.
+  [, m] = model(withStates({ [T]: "unavailable" }));
+  assert.equal(m.online, true);
+  assert.equal(m.cur, null);
+  [, m] = model(withStates({ [H]: "unknown" }));
+  assert.equal(m.online, true);
+  // Offline only when all of them are, the chip opening its first sensor.
+  [c, m] = model(withStates({ [T]: "unavailable", [H]: "unavailable" }));
+  assert.deepEqual([m.online, m.status], [false, "Unavailable"]);
+  assert.match(html(c), new RegExp(`chip" data-entity="${T.replace(/\./g, "\\.")}"[^>]*title="Device offline"`));
+  [c] = model(withStates({ [T]: "unavailable", [H]: "unavailable" }), hc.HeatingOverviewCard);
+  assert.match(html(c), /title="Device offline: Cellar"/);
+});
+
+test("a zone of room sensors only shows a thermometer, no device, and its humidity on the mini card (#60)", () => {
+  const cellar = { name: "Cellar", temperature: "sensor.salle_de_bain_temperature", humidity: "sensor.salle_de_bain_humidite" };
+  const thermo = /<path d="M15 13V5A3 3 0 0 0 9 5V13/;
+  // Full card and mini card: the header's icon is a thermometer, the banner draws no device (its thermometer alone).
+  for (const Card of [hc.HeatingCard, hc.HeatingMiniCard]) {
+    const h = html(card({ title: "Cellar", zones: [cellar] }, mockHass(), Card));
+    assert.match(h, new RegExp(`class="badge"[^>]*>\\s*<svg[^>]*>${thermo.source}`), Card.name);
+    assert.doesNotMatch(h, /class="bdev/, Card.name);
+    // The classic header too, with no device picture.
+    const classic = html(card({ title: "Cellar", zones: [cellar], illustration: false }, mockHass(), Card));
+    assert.match(classic, new RegExp(`class="badge"><svg[^>]*>${thermo.source}`), Card.name);
+    assert.doesNotMatch(classic, /class="picture/, Card.name);
+  }
+  // The mini card keeps its humidity chip under the banner.
+  assert.match(html(card({ zones: [cellar] }, mockHass(), hc.HeatingMiniCard)), /<span>63 %<\/span>/);
+  // In a list (mini card rows, overview tile), its round icon is a thermometer; the banner draws a zone with a device.
+  const zones = [cellar, { name: "Office", entity: "climate.bureau_thermostat" }];
+  const mini = html(card({ zones }, mockHass(), hc.HeatingMiniCard));
+  assert.match(mini, new RegExp(`class="rbadge"><svg[^>]*>${thermo.source}`));
+  assert.match(mini, /class="bdev/);
+  const ov = html(card({ zones }, mockHass(), hc.HeatingOverviewCard));
+  assert.match(ov, new RegExp(`class="tbadge"><svg[^>]*>${thermo.source}`));
+});
+
+test("a zone with a thermostat or pilot wire radiators keeps its offline chip (#60)", () => {
+  const hass = mockHass();
+  for (const id of ["climate.salon_thermostat", "select.salle_de_bain_seche_serviettes"]) hass.states[id] = { ...hass.states[id], state: "unavailable" };
+  // The room sensors still read: the zone follows its thermostat or its radiator, not them.
+  const zones = [
+    { name: "Living room", entity: "climate.salon_thermostat", temperature: "sensor.salle_de_bain_temperature" },
+    { name: "Bathroom", pilot_wire: "select.salle_de_bain_seche_serviettes", temperature: "sensor.salle_de_bain_temperature" },
+  ];
+  const c = card({ zones }, hass);
+  for (const [i, id] of ["climate.salon_thermostat", "select.salle_de_bain_seche_serviettes"].entries()) {
+    const m = c._model(c._zones()[i]);
+    assert.deepEqual([m.online, m.status], [false, "Unavailable"], id);
+    assert.ok(m.chips.some((x) => x.includes(`data-entity="${id}"`) && x.includes("Device offline")), id);
+  }
+});
+
+test("visual editor: labels and lists translated again once the language's translations are in", () => {
+  // Until its file has loaded, a language reads the English texts (scripts/i18n-split.mjs).
+  const fr = { ...hc.STRINGS.fr };
+  for (const k of Object.keys(fr)) hc.STRINGS.fr[k] = hc.STRINGS.en[k];
+  try {
+    const ed = new hc.HeatingCardEditor();
+    ed.appendChild = (f) => {
+      ed._form = f;
+    };
+    const config = { type: "custom:heating-card", language: "fr" };
+    ed.setConfig(config);
+    ed.hass = mockHass();
+    const form = ed._form;
+    assert.equal(form.computeLabel({ name: "title" }), hc.STRINGS.en.ed_title);
+    Object.assign(hc.STRINGS.fr, fr);
+    // The redraw the translations loader asks for once the file is in.
+    ed.setConfig(config);
+    assert.equal(form.computeLabel({ name: "title" }), fr.ed_title);
+    assert.ok(JSON.stringify(form.schema).includes(JSON.stringify(fr.ill_radiator)));
+  } finally {
+    Object.assign(hc.STRINGS.fr, fr);
+  }
+});

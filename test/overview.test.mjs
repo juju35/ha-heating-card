@@ -51,6 +51,14 @@ test("the overview shows the whole home floor by floor, with its summary", () =>
   assert.match(h, /<svg class="heat"/);
   assert.match(h, /class="tile on pw-eco"/);
   assert.match(h, /class="tile on alert"/);
+  // Tile B look: each tile has its status dot — the zone's color while it heats or is on, amber on an alert, grey at
+  // rest — on a neutral background (no glow behind it), with a 10 px radius.
+  assert.match(h, /class="tile on heating active"[\s\S]*?<span class="sdot on" aria-hidden="true"><\/span>/);
+  assert.match(h, /class="tile on alert"[\s\S]*?<span class="sdot warn" aria-hidden="true"><\/span>/);
+  assert.match(h, /class="tile" [\s\S]*?<span class="sdot" aria-hidden="true"><\/span>/);
+  assert.doesNotMatch(h, /\.tile[.\w-]*::before/);
+  assert.match(h, /\.tile \{[^}]*border-radius: 10px;/);
+  assert.match(h, /\.stat \{[^}]*border-radius: 10px;/);
   // The living room's pilot wire radiator and schedule show on its tile.
   assert.match(h, /title="Living room radiator: Comfort"/);
   assert.match(h, /Schedule · On until/);
@@ -111,6 +119,12 @@ test("a quick action asks first, at the top of the card, then sets every zone it
   assert.match(h, /<div class="mzones">Living room, Bedroom, Bathroom<\/div>/);
   assert.match(h, /Not available in: Office/);
   assert.equal(c.calls.length, 0);
+  // No filled button (the same in every ha-* card): Cancel and the quick actions outlined at 18 % of the text color on a
+  // see-through face, Apply and the order in effect in their color.
+  assert.match(h, /:is\(\.round, \.seg, \.toggle, \.act, \.btn\) \{ box-sizing: border-box; background: transparent;[^}]*border: 1px solid color-mix\(in srgb, var\(--primary-text-color, #212121\) 18%, transparent\)/);
+  assert.match(h, /:is\(\.act, \.btn\) \{ --hc-acc: var\(--ac\); \}/);
+  assert.match(h, /\.btn\.primary \{ border-color: color-mix\(in srgb, var\(--hc-acc\) 60%, transparent\)/);
+  assert.doesNotMatch(h, /\.(btn|act|round|seg|toggle)[^{]*\{[^}]*background: var\(--secondary-background-color/);
   click(c, { action: "confirm_ok" });
   assert.doesNotMatch(html(c), /overview dialog-open/);
   // The thermostats without a frost protection preset take away; each pilot wire radiator its own spelling of frost.

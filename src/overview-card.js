@@ -135,7 +135,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     const battery = numOf(this._st(e.battery));
     if (battery != null && battery <= BATTERY_LOW && !m.batteryAlert) out.push(["battery_low", `${this._t("battery_low")} · ${fmtNum(this._locale(), battery, 0)} %`, e.battery, "battery"]);
     if (m.batteryAlert) out.push(["battery_low", m.batteryAlert.text, m.batteryAlert.entity, "battery", m.batteryAlert.title]);
-    if (!m.online) out.push(["offline", this._t("offline"), m.z.id || m.z.pilots[0], "offline"]);
+    if (!m.online) out.push(["offline", this._t("offline"), this._mainEntity(m.z), "offline"]);
     else if (m.offlineAlert) out.push(["offline", m.offlineAlert.text, m.offlineAlert.entity, "offline", m.offlineAlert.title]);
     return out;
   }
@@ -330,7 +330,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       m.online ? "" : "na",
       m.alerts.length ? "alert" : "",
     ].filter(Boolean);
-    const icon = m.heating ? "fire" : m.pilot ? PILOT_ICONS[m.pilot] : m.on ? "radiator" : "radiator_off";
+    const icon = this._zoneIcon(m, m.heating ? "fire" : m.pilot ? PILOT_ICONS[m.pilot] : m.on ? "radiator" : "radiator_off");
     const temp = m.cur != null ? `<b>${esc(this._temp(m.cur))}</b>` : "";
     const target = this._showTarget(m) ? `<small>→ ${esc(m.range ? this._targetText(m) : `${fmtNum(loc, m.target)}°`)}</small>` : "";
     const status = [m.status, m.presetText && !m.pilot ? m.presetText : ""].filter(Boolean).join(" · ");
@@ -355,6 +355,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     return (
       `<div class="${cls.join(" ")}" style="--zc:${m.color}"${open ? ` role="button" tabindex="0" data-action="open" data-zone="${i}"` : ""} aria-label="${esc(label)}">${heat}` +
       `${this._tileLook(m, icon)}${c.compact && m.alerts.length ? '<span class="adot"></span>' : ""}</div>` +
+      `<span class="sdot${m.alerts.length ? " warn" : m.online && (m.on || m.heating) ? " on" : ""}" aria-hidden="true"></span>` +
       `<div class="tname">${esc(z.name)}</div><div class="ttemp">${temp}${target}</div><div class="tsub">${esc(status)}</div>` +
       `<div class="tmore">${more.join("")}</div></div>`
     );
@@ -407,7 +408,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       const z = this._zonesNow?.[Number(el.dataset.zone)];
       if (!z) return;
       if (this._config.detail === "more-info") {
-        const id = z.id || z.pilots[0] || z.ent.indoor_temp;
+        const id = this._mainEntity(z);
         if (id) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
         return;
       }
