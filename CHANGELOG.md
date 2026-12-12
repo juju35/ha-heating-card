@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.14.0 - 2026-12-11
+## 1.15.0 - 2026-12-12
 
 ### Features
 - **Klover stoves on Micronova Agua IOT**: drawn as a stove, with the phases of their board (*Check up* and *Flame light* read as *Ignition*, *Load pellet* as *Ignition*, *Cleaning* as *Cooling down*), the *Flame Temperature* sensor as the flue gas temperature, the fan speed of each duct (its *Canalization* climate entities) picked from buttons like the power level and labelled as Home Assistant translates them (*Off*, *Auto*), and an alarm sensor reading `0` or a row of dashes as no alarm.
@@ -9,6 +9,11 @@
 ### Fixes
 - **Overview: a tap on a stove or a boiler opens nothing**: the overview's own `_tile` method replaced the one drawing a stove's readings (flue gas, fan, ignitions, boiler water), so unfolding such a zone failed; the readings' method has its own name now.
 - **A stove's ducts no longer get a zone each**: a climate entity that only sets a fan speed (the *Canalization* entities of Agua IOT), beside a thermostat of its own device, is no zone; alone on its device it stays one. It is told by its features (a fan mode, and at most on / off), so a duct that also turns on and off stays a duct.
+
+## 1.14.0 - 2026-12-12
+
+### Features
+- Versatile Thermostat: a timer button beside the presets sets a preset for a while (timed preset), its time left shown in the status, Stop now to end it early (#62).
 
 ## 1.13.1 - 2026-12-10
 

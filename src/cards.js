@@ -13,6 +13,8 @@ import { listOf } from "./overview-card.js";
 import { STRINGS } from "./i18n/strings.js";
 
 export const DEFAULT_COLLAPSED = ["schedule"];
+// The durations a timed preset offers by default (#62), in minutes: `timed_preset_durations` replaces them.
+export const TIMED_DURATIONS = [15, 30, 60, 120, 180];
 export const DIALOG_TAGS = new Set(["HA-MORE-INFO-DIALOG", "HA-DIALOG", "DIALOG"]);
 export const isOutside = (card, ev) => {
   const path = ev.composedPath();
@@ -211,8 +213,10 @@ export class HeatingCard extends HTMLElement {
     this._outside = watchOutside(
       (ev) => isOutside(this, ev),
       () => {
-        if (!this._toggled?.size) return;
+        // The timed preset popup closes too (as Cancel).
+        if (!this._toggled?.size && !this._timer) return;
         this._toggled = new Map();
+        this._timer = null;
         this._refresh();
       },
     );
@@ -308,8 +312,10 @@ export class HeatingCard extends HTMLElement {
     window.removeEventListener("pointerup", this._onPressEnd, true);
     window.removeEventListener("pointercancel", this._onPressEnd, true);
     this._outside.off();
-    // Left (another dashboard view, a conditional card hidden): the sections fold back to their defaults.
+    // Left (another dashboard view, a conditional card hidden): the sections fold back to their defaults, a popup
+    // closes (as Cancel).
     this._toggled = new Map();
+    this._timer = null;
     clearInterval(this._tick);
     clearTimeout(this._tempTimer);
     clearTimeout(this._settleTimer);
@@ -609,6 +615,11 @@ export class HeatingCard extends HTMLElement {
       // A boost's time left, when the integration says it (towel rails, Heatzy, Atlantic, Netatmo…), in minutes.
       const left = m.boost ? Number(a.boost_remaining_time ?? a.boost_remaining ?? a.boost_time_left ?? a.remaining_boost_time ?? Number.NaN) : Number.NaN;
       m.boostLeft = Number.isFinite(left) && left > 0 ? left : null;
+      // Versatile Thermostat's timed preset (#62): a preset for a while, its own preset back afterwards (kept over a
+      // restart by VTherm itself). The card offers it where the integration has the action.
+      m.vtherm = this._hass.entities?.[z.id]?.platform === "versatile_thermostat" && !!this._hass.services?.versatile_thermostat?.set_timed_preset;
+      const tp = a.timed_preset_manager ?? a.specific_states?.timed_preset_manager;
+      m.timed = m.vtherm && tp?.is_active ? { preset: tp.preset, left: Number(tp.remaining_time_min) || 0, back: tp.original_preset } : null;
       m.color = !m.online || !m.on ? IDLE : m.boost && m.heating ? BOOST : m.heating ? HEAT : MODE_COLORS[m.paused ? "heat" : m.mode] || HEAT;
       m.status = !m.online
         ? this._t("st_unavailable")
@@ -634,6 +645,7 @@ export class HeatingCard extends HTMLElement {
       // A stove says its phase (ignition, burning, cooling down…) rather than heating or idle.
       if (m.stove && m.online && phase) m.status = this._t(`ph_${phase}`);
       if (m.boostLeft != null && m.online && m.on) m.status = `${m.status} · ${this._t("boost_left", { time: this._minutes(m.boostLeft) })}`;
+      else if (m.timed && m.online && m.on) m.status = `${m.status} · ${this._t("boost_left", { time: this._minutes(m.timed.left) })}`;
       // A zone with a thermostat and pilot wire radiators also heats while one of its radiators draws more than
       // `power_threshold` (a radiator without a power sensor never says it heats): *Heating · Radiator*, the
       // thermostat's own state kept apart for the subtitle.
@@ -1095,12 +1107,19 @@ export class HeatingCard extends HTMLElement {
     const banner = this._illustrated();
     const sub = zones.length === 1 ? [c.title || c.name ? place : "", m.radiatorHeat ? m.thermoStatus : "", m.presetText].filter(Boolean).join(" · ") : summary.sub;
     return (
-      `${this._styles(m.color, FULL_STYLE)}<ha-card>` +
+      `${this._styles(m.color, FULL_STYLE)}<ha-card${this._timer ? ' class="dialog-open"' : ""}>` +
       this._header(title, sub, summary, m) +
       (zones.length > 1 ? this._tabs(models) : "") +
       this._zoneBody(m) +
+      this._timerHtml() +
       "</ha-card>"
     );
+  }
+
+  // The model of zone `i`, for the timed preset popup.
+  _modelOf(i) {
+    const z = this._zonesNow?.[i];
+    return z && !z.missing && z.id ? this._model(z) : null;
   }
 
   _tabs(models) {
@@ -1208,7 +1227,67 @@ export class HeatingCard extends HTMLElement {
               .join("")}</select></label>`;
     }
     if (!segs && power) stepper = stepper ? `<div class="controls-row"><div class="target">${stepper}</div>${power}</div>` : `<div class="controls-row"><span class="target"></span>${power}</div>`;
+    // A Versatile Thermostat: the timer button beside the presets (a preset for a while, #62).
+    const timer = this._timerButton(m);
+    if (timer) presetHtml = `<div class="controls-row">${presetHtml || "<span></span>"}${timer}</div>`;
     return `<div class="section">${row}${stepper}${presetHtml}${m.on ? this._selects(z, a, f, m.stove) : ""}</div>`;
+  }
+
+  // The timed preset's button (#62): lit while a timed preset runs, its time left in its tooltip.
+  _timerButton(m) {
+    if (!m.vtherm || !m.on || this._config.show_timed_preset === false || !this._timedPresets(m.z).length) return "";
+    const label = m.timed ? this._t("boost_left", { time: this._minutes(m.timed.left) }) : this._t("timed_preset");
+    return `<button class="round timer${m.timed ? " on" : ""}" data-action="timer" data-zone="${m.z.index}" aria-pressed="${!!m.timed}" title="${esc(label)}" aria-label="${esc(label)}">${svgIcon("timer")}</button>`;
+  }
+
+  // The presets a timed preset offers: `timed_preset_presets`, else the thermostat's (none left out).
+  _timedPresets(z) {
+    const all = (this._st(z.id)?.attributes.preset_modes || []).filter((p) => p && p !== "none");
+    const keep = Array.isArray(this._config.timed_preset_presets) ? this._config.timed_preset_presets.map(String) : null;
+    return keep ? all.filter((p) => keep.includes(p)) : all;
+  }
+
+  _timedDurations() {
+    const list = [].concat(this._config.timed_preset_durations ?? TIMED_DURATIONS).map(Number).filter((n) => Number.isFinite(n) && n >= 1 && n <= 1440);
+    return list.length ? list : TIMED_DURATIONS;
+  }
+
+  // The timed preset popup, at the top of the card: the preset, the duration, Start; Stop now while one runs.
+  _timerHtml() {
+    const t = this._timer;
+    const m = t && this._modelOf?.(t.zone);
+    if (!m) return "";
+    const presets = this._timedPresets(m.z);
+    const seg = (action, values, current, label, icon) =>
+      `<div class="segments" role="group">${values
+        .map((v) => `<button class="seg${String(v) === String(current) ? " on" : ""}" data-action="${action}" data-value="${esc(v)}" data-zone="${m.z.index}" aria-pressed="${String(v) === String(current)}">${icon ? svgIcon(icon(v)) : ""}<span class="sl">${esc(label(v))}</span></button>`)
+        .join("")}</div>`;
+    const title = this._t("timed_title", { name: m.z.name });
+    return (
+      `<div class="backdrop" data-action="timer_backdrop"><div class="modal timed" role="dialog" aria-modal="true" aria-label="${esc(title)}">` +
+      `<div class="msg">${svgIcon("timer")}<span>${esc(title)}</span></div>` +
+      `<div class="mlabel">${esc(this._t("preset"))}</div>${seg("timer_preset", presets, t.preset, (p) => this._presetLabel(m.z.id, p), presetIcon)}` +
+      `<div class="mlabel">${esc(this._t("timed_for"))}</div>${seg("timer_minutes", this._timedDurations(), t.minutes, (n) => this._minutes(n))}` +
+      (m.timed ? `<div class="mskip">${esc(this._t("timed_running", { preset: this._presetLabel(m.z.id, m.timed.preset), time: this._minutes(m.timed.left) }))}</div>` : "") +
+      `<div class="modal-actions">${m.timed ? `<button class="btn" data-action="timer_stop" data-zone="${m.z.index}">${esc(this._t("timed_stop"))}</button>` : ""}` +
+      `<button class="btn" data-action="timer_cancel">${esc(this._t("ov_cancel"))}</button>` +
+      `<button class="btn primary" data-action="timer_start" data-zone="${m.z.index}">${svgIcon("timer")}<span>${esc(this._t("timed_start"))}</span></button></div></div></div>`
+    );
+  }
+
+  _openTimer(m) {
+    const presets = this._timedPresets(m.z);
+    const durations = this._timedDurations();
+    const preset = presets.find((p) => presetKey(p) === "boost") || presets[0];
+    this._timer = { zone: m.z.index, preset: m.timed?.preset && presets.includes(m.timed.preset) ? m.timed.preset : preset, minutes: durations.includes(30) ? 30 : durations[0] };
+    this._refresh();
+  }
+
+  _closeTimer() {
+    if (!this._timer) return;
+    this._timer = null;
+    this._timerClosed = Date.now();
+    this._refresh();
   }
 
   // The fan and swing modes, and the target humidity, of a thermostat that has them (as ha-climate-air-card's thermostat
@@ -1563,6 +1642,28 @@ export class HeatingCard extends HTMLElement {
         return this._call("climate", "set_hvac_mode", { entity_id: z.id, hvac_mode: d.value });
       case "power":
         return this._power(z);
+      case "timer":
+        return this._openTimer(this._model(z));
+      case "timer_preset":
+        this._timer = { ...this._timer, preset: d.value };
+        return this._refresh();
+      case "timer_minutes":
+        this._timer = { ...this._timer, minutes: Number(d.value) };
+        return this._refresh();
+      case "timer_start": {
+        const { preset, minutes } = this._timer || {};
+        this._closeTimer();
+        if (preset && minutes) return this._call("versatile_thermostat", "set_timed_preset", { entity_id: z.id, preset, duration_minutes: minutes });
+        return;
+      }
+      case "timer_stop":
+        this._closeTimer();
+        return this._call("versatile_thermostat", "cancel_timed_preset", { entity_id: z.id });
+      case "timer_cancel":
+        return this._closeTimer();
+      case "timer_backdrop":
+        if (ev.composedPath()[0] === el) this._closeTimer();
+        return;
       case "attr":
         return;
       case "preset": {
@@ -1603,6 +1704,10 @@ export class HeatingCard extends HTMLElement {
   // Enter / Space act as a click on an element with the button role; arrows move a target spin button.
   _onKey(ev) {
     const el = ev.target;
+    if (ev.key === "Escape" && this._timer) {
+      ev.stopPropagation();
+      return this._closeTimer();
+    }
     const role = el?.getAttribute?.("role");
     if (role === "spinbutton") {
       const dirs = { ArrowUp: 1, ArrowRight: 1, PageUp: 4, ArrowDown: -1, ArrowLeft: -1, PageDown: -4, Home: -1000, End: 1000 };
@@ -1861,14 +1966,16 @@ export class HeatingMiniCard extends HeatingCard {
         ])
           btns.push(`<button class="round tint" data-action="temp" data-value="${v}" data-zone="0" title="${esc(this._t(key))}" aria-label="${esc(this._t(key))}"${off ? " disabled" : ""}>${svgIcon(icon)}</button>`);
       }
+      const timer = this._timerButton(m);
+      if (timer) btns.push(timer);
       if ((a.hvac_modes || []).includes("off") || (a.supported_features || 0) & CLIMATE_TURN_OFF)
         btns.push(this._powerBtn(m, 0));
     }
     return (
-      `${this._styles(m.color, MINI_STYLE)}<ha-card class="mini">` +
+      `${this._styles(m.color, MINI_STYLE)}<ha-card class="mini${this._timer ? " dialog-open" : ""}">` +
       this._header(c.title || c.name || z.name, this._illustrated() ? m.presetText : "", summary, m) +
       `<div class="content">${this._illustrated() ? "" : this._picture(m)}<div class="info">${lines.join("")}${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}</div>` +
-      `${btns.length ? `<div class="mcontrols">${btns.join("")}</div>` : ""}</div></ha-card>`
+      `${btns.length ? `<div class="mcontrols">${btns.join("")}</div>` : ""}</div>${this._timerHtml()}</ha-card>`
     );
   }
 }
