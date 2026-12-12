@@ -10,6 +10,16 @@
 - **Overview: a tap on a stove or a boiler opens nothing**: the overview's own `_tile` method replaced the one drawing a stove's readings (flue gas, fan, ignitions, boiler water), so unfolding such a zone failed; the readings' method has its own name now.
 - **A stove's ducts no longer get a zone each**: a climate entity that only sets a fan speed (the *Canalization* entities of Agua IOT), beside a thermostat of its own device, is no zone; alone on its device it stays one.
 
+## 1.13.1 - 2026-12-10
+
+### Fixes
+- **Zone of room sensors only** (#60): a zone with only `temperature` / `humidity` sensors (no thermostat, no pilot wire radiator) no longer always reads *Unavailable* with a *Device offline* chip. It now reads *Sensors only*, in the neutral color and never heating, and is offline only when all its sensors are unavailable — in the full card, the mini card and the overview (tile, alerts and header). Its icon is a thermometer and no heater is drawn for it (the header's thermometer alone); the mini card shows its humidity chip too.
+- **Status pill cut in the illustrated header** (« Sensors … », « Unavaila… »): a label that does not fit beside the title now goes whole under it.
+- **Overview tiles**: neutral background whatever the state (no more orange glow behind a zone that heats), a status dot in the corner of every tile (the zone's color while it heats or is on, amber on an alert, grey at rest) and a 10 px radius, like the summary tiles and the stove and boiler tiles.
+- **No filled button**: every button of the cards (modes, presets, pilot wire orders, power levels, − / + and power, option toggles, the overview's quick actions, the confirmation's *Cancel*) is outlined on a see-through face, the active one in its accent color — the same buttons as the other ha-* cards, at the same height.
+- **Long choice labels cut** (« Frost protec… »): each choice button is as wide as its whole label, and a row whose labels do not fit wraps instead of cutting them.
+- **The cards no longer stay in English on the first opening of the app**: only English ships in the bundle, every other language is fetched when a card first needs it, and the cards are redrawn once it is in. That redraw only reached the cards attached to the page, while Home Assistant builds a view's cards and gives them their state before attaching them (one by one in the masonry view, and a cached view keeps them detached): a card drawn in English meanwhile kept English until the page was reloaded, whatever its `language` option. Every card and visual editor configured so far is now redrawn, attached or not; the language picked in Home Assistant's profile is fetched at start-up even when the page does not show it yet; and a language file that fails to load (a cold start, a network hiccup) is fetched again a few times, with a growing delay, instead of leaving English for good.
+
 ## 1.13.0 - 2026-12-04
 
 ### Features

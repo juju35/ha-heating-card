@@ -645,6 +645,16 @@ export class HeatingCard extends HTMLElement {
         m.color = HEAT;
         m.status = `${this._t("st_heating")} · ${this._t("ill_radiator")}`;
       }
+    } else if (!z.pilots.length) {
+      // A zone of room sensors only (#60): no thermostat nor radiator, so it is online while one of its sensors
+      // reads (offline only when all are unavailable), and never on nor heating: neutral color, *Sensors only*.
+      m.sensorsOnly = true;
+      m.online = this._sensors(z).some((id) => !unavailable(this._st(id)));
+      m.on = false;
+      m.heating = false;
+      m.cur = num(z.ent.indoor_temp);
+      m.color = IDLE;
+      m.status = this._t(m.online ? "st_sensors" : "st_unavailable");
     } else {
       // A pilot wire zone: its first radiator's order sets the color and the state.
       const first = z.pilots[0];
@@ -697,9 +707,24 @@ export class HeatingCard extends HTMLElement {
     }
     if (c.show_alerts && m.batteryAlert) m.chips.push(this._chip("battery_low", m.batteryAlert.text, "warn", m.batteryAlert.entity, m.batteryAlert.title));
     if (c.show_alerts && m.offlineAlert) m.chips.push(this._chip("offline", m.offlineAlert.text, "warn", m.offlineAlert.entity, m.offlineAlert.title));
-    if (!m.online) m.chips.push(this._chip("offline", this._t("offline"), "", z.id || z.pilots[0]));
+    if (!m.online) m.chips.push(this._chip("offline", this._t("offline"), "", this._mainEntity(z)));
     m.alert = m.chips.some((x) => x.includes("chip warn"));
     return m;
+  }
+
+  // The room sensors of a zone (temperature, humidity).
+  _sensors(z) {
+    return [z.ent.indoor_temp, z.ent.humidity].filter(Boolean);
+  }
+
+  // The entity a zone stands for: its thermostat, else its first radiator, else its first room sensor.
+  _mainEntity(z) {
+    return z.id || z.pilots[0] || this._sensors(z)[0];
+  }
+
+  // A zone's state icon: a thermometer for a zone of room sensors only (no device to show), else `icon`.
+  _zoneIcon(m, icon) {
+    return m.sensorsOnly ? "thermometer" : icon;
   }
 
   // `m.batteryAlert` / `m.offlineAlert` ({ text, title, entity }): the devices of the zone with a low battery (a
@@ -944,7 +969,7 @@ export class HeatingCard extends HTMLElement {
   _header(title, sub, summary, focus) {
     if (focus && this._illustrated()) return this._banner(title, sub, summary, focus);
     return (
-      `<div class="header" style="--hc-color:${summary.color}"><div class="badge${summary.heating ? " heating" : ""}">${svgIcon(summary.heating ? "radiator" : summary.color === IDLE ? "radiator_off" : "radiator")}</div>` +
+      `<div class="header" style="--hc-color:${summary.color}"><div class="badge${summary.heating ? " heating" : ""}">${svgIcon(summary.models?.every((m) => m.sensorsOnly) ? "thermometer" : summary.heating ? "radiator" : summary.color === IDLE ? "radiator_off" : "radiator")}</div>` +
       `<div class="titles"><div class="trow"><div class="name">${esc(title)}</div>` +
       `<span class="st${summary.heating ? " heating" : ""}" title="${esc(summary.status)}" role="status"><span class="dot"></span><span class="stt">${esc(summary.status)}</span></span></div>` +
       `${sub ? `<div class="sub" title="${esc(sub)}">${esc(sub)}</div>` : ""}</div>` +
@@ -994,7 +1019,8 @@ export class HeatingCard extends HTMLElement {
     let devW = 0;
     let devH = 0;
     let flat = false;
-    if (!z.icon && !z.missing) {
+    // A zone of room sensors only has no device to draw: its thermometer alone (#60).
+    if (!z.icon && !z.missing && !m.sensorsOnly) {
       const variant = variantOf(this._hass, z.id, z.illustration);
       flat = variant === "floor";
       const box = BANNER_DEVICES[variant] || BANNER_DEVICES.dial;
@@ -1008,7 +1034,7 @@ export class HeatingCard extends HTMLElement {
         '<svg viewBox="0 0 80 94" aria-hidden="true">',
         `<svg x="${(right - devW).toFixed(1)}" y="${(80 - devH).toFixed(1)}" width="${devW.toFixed(1)}" height="${devH.toFixed(1)}" viewBox="${box.vb.join(" ")}" preserveAspectRatio="xMidYMax meet" overflow="visible">`,
       );
-      dev = `<g class="${cls.filter(Boolean).join(" ")}" style="--hc-color:${m.color}" data-entity="${esc(z.id || z.pilots[0] || "")}">${svg}</g>`;
+      dev = `<g class="${cls.filter(Boolean).join(" ")}" style="--hc-color:${m.color}" data-entity="${esc(this._mainEntity(z) || "")}">${svg}</g>`;
     }
     const loc = this._locale();
     const cur = m.cur != null ? `${fmtNum(loc, m.cur)}°` : "";
@@ -1016,7 +1042,7 @@ export class HeatingCard extends HTMLElement {
     const level = m.cur != null ? m.cur / 30 : BANNER_LEVELS[theme];
     const scene = bannerScene({ theme, night, uid: this._uid, dev, devW, devH, right, cur, tgt, level, active: m.heating || (m.pilot?.startsWith("comfort") && m.on), flat });
     const color = this._iconColor(summary.models || [m], m);
-    const icon = z.icon && this._zonesNow?.length === 1 ? `<ha-icon icon="${esc(z.icon)}"></ha-icon>` : svgIcon(m.online && m.on ? "fire" : "radiator_off");
+    const icon = z.icon && this._zonesNow?.length === 1 ? `<ha-icon icon="${esc(z.icon)}"></ha-icon>` : svgIcon((summary.models || [m]).every((x) => x.sensorsOnly) ? "thermometer" : m.online && m.on ? "fire" : "radiator_off");
     const vars = `--hc-sw:${Math.ceil(200 - scene.tx + 8)}px;--hc-dw:${Math.ceil(200 - scene.devX + 4)}px;--hc-zw:${zoom ? 36 : 8}px`;
     return (
       `<div class="banner${night ? " night" : ""}" style="${vars}">${scene.svg}<div class="bground g-${theme}"></div>` +
@@ -1047,9 +1073,10 @@ export class HeatingCard extends HTMLElement {
     const cls = ["picture", m.on ? "running" : "", m.heating ? "active" : "", m.boost ? "boost" : "", m.pilot ? `pw-${m.pilot}` : ""];
     // A pilot wire radiator on comfort glows and gives off heat like a thermostat that heats.
     if (m.pilotHeat) cls.push("active");
+    if (m.sensorsOnly && !z.icon) return "";
     if (z.icon) return `<div class="${cls.filter(Boolean).join(" ")}"><div class="iconart"><ha-icon icon="${esc(z.icon)}"></ha-icon></div></div>`;
     const variant = variantOf(this._hass, z.id, z.illustration);
-    return `<div class="${cls.filter(Boolean).join(" ")}" data-entity="${esc(z.id || z.pilots[0] || "")}" role="button" tabindex="0" aria-label="${esc(z.name)}">${art(variant, m, `${this._uid}-${z.index}`)}</div>`;
+    return `<div class="${cls.filter(Boolean).join(" ")}" data-entity="${esc(this._mainEntity(z) || "")}" role="button" tabindex="0" aria-label="${esc(z.name)}">${art(variant, m, `${this._uid}-${z.index}`)}</div>`;
   }
 
   // ── Full card ──
@@ -1081,7 +1108,7 @@ export class HeatingCard extends HTMLElement {
       .map((m, i) => {
         const on = i === this._zone;
         const temp = m.cur != null ? `<span class="zt">${esc(fmtNum(this._locale(), m.cur))}°</span>` : "";
-        return `<button class="zone${on ? " on" : ""}" role="tab" aria-selected="${on}" data-action="zone" data-zone="${i}" style="--zc:${m.color}">${svgIcon(m.heating ? "fire" : m.pilot ? PILOT_ICONS[m.pilot] : "radiator", m.heating ? "heating" : "")}<span>${esc(m.z.name)}</span>${temp}</button>`;
+        return `<button class="zone${on ? " on" : ""}" role="tab" aria-selected="${on}" data-action="zone" data-zone="${i}" style="--zc:${m.color}">${svgIcon(this._zoneIcon(m, m.heating ? "fire" : m.pilot ? PILOT_ICONS[m.pilot] : "radiator"), m.heating ? "heating" : "")}<span>${esc(m.z.name)}</span>${temp}</button>`;
       })
       .join("")}</div>`;
   }
@@ -1765,9 +1792,9 @@ export class HeatingMiniCard extends HeatingCard {
   }
 
   // The zone the banner of a zone list (mini card, overview) draws: the first one heating, else the first one on,
-  // else the first.
+  // else the first with a device (a zone of room sensors only has none to draw), else the first.
   _focus(models) {
-    return models.find((m) => m.heating) || models.find((m) => m.on) || models[0];
+    return models.find((m) => m.heating) || models.find((m) => m.on) || models.find((m) => !m.sensorsOnly) || models[0];
   }
 
   _row(m, i) {
@@ -1779,7 +1806,7 @@ export class HeatingMiniCard extends HeatingCard {
     const alertText = alert ? alert.match(/title="([^"]*)"/)?.[1] : "";
     const target = this._showTarget(m) ? `<small>→ ${esc(m.range ? this._targetText(m) : `${fmtNum(loc, m.target)}°`)}</small>` : "";
     const temp = m.cur != null ? `<div class="rtemp"><b>${esc(this._temp(m.cur))}</b>${target}</div>` : target ? `<div class="rtemp">${target}</div>` : "";
-    const icon = m.heating ? "fire" : m.pilot ? PILOT_ICONS[m.pilot] : m.on ? "radiator" : "radiator_off";
+    const icon = this._zoneIcon(m, m.heating ? "fire" : m.pilot ? PILOT_ICONS[m.pilot] : m.on ? "radiator" : "radiator_off");
     return (
       `<div class="row" role="button" tabindex="0" data-action="zone" data-zone="${i}" style="--zc:${m.color}" aria-label="${esc(`${z.name}: ${m.status}`)}">` +
       `<div class="rbadge">${svgIcon(icon, m.heating ? "heating" : "")}</div>` +
@@ -1818,7 +1845,8 @@ export class HeatingMiniCard extends HeatingCard {
       if (bo.fuel != null) parts.push(`${this._t("fuel")} ${fmtNum(this._locale(), bo.fuel, 0)} %`);
       if (parts.length) lines.push(this._line("boiler", parts.join(" · ")));
     }
-    const chips = m.chips.filter((x) => x.includes("chip warn") || !m.online);
+    // A zone of room sensors only keeps its sensor chips (humidity…): they are all it has to show (#60).
+    const chips = m.chips.filter((x) => x.includes("chip warn") || !m.online || m.sensorsOnly);
     const btns = [];
     if (m.online && c.show_controls && z.id) {
       const st = this._st(z.id);

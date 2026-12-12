@@ -34,6 +34,12 @@ test("the banner's status pill: beside the whole title or under the subtitle, wh
     for (const language of ["en", "fr", "de", "hu", "el", "ru"])
       for (const dark of [false, true])
         for (const variant of ["default", "classic"]) for (const width of [190, 245, 300, 400, 460, 500]) cases.push({ type, zoom, language, dark, variant, width });
+  // A single zone with a long status (« Sensors only », « Unavailable » and their translations, #60): its pill goes
+  // under the title whole rather than cut beside it.
+  for (const type of ["heating-card", "heating-mini-card"])
+    for (const zone of ["sensors", "unavailable"])
+      for (const language of ["en", "fr", "de", "hu", "el", "ru"])
+        for (const variant of ["default", "classic"]) for (const width of [245, 300, 380, 400, 460]) cases.push({ type, zoom: false, language, dark: false, variant, width, zone });
   const results = await page.evaluate(
     async ({ cases, data }) => {
       const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -43,8 +49,11 @@ test("the banner's status pill: beside the whole title or under the subtitle, wh
         const box = document.body.appendChild(document.createElement("div"));
         box.style.width = `${c.width}px`;
         const el = document.createElement(c.type);
-        el.setConfig({ type: `custom:${c.type}`, language: c.language, ...(c.variant === "classic" ? { illustration: false } : {}) });
-        el.hass = { ...data, language: c.language, locale: { language: c.language }, themes: { darkMode: c.dark }, callService: async () => {},
+        const zone = c.zone ? { title: "Cellar", zones: [{ name: "Cellar", temperature: "sensor.salle_de_bain_temperature", humidity: "sensor.salle_de_bain_humidite" }] } : {};
+        el.setConfig({ type: `custom:${c.type}`, language: c.language, ...zone, ...(c.variant === "classic" ? { illustration: false } : {}) });
+        const states = { ...data.states };
+        if (c.zone === "unavailable") for (const id of ["sensor.salle_de_bain_temperature", "sensor.salle_de_bain_humidite"]) states[id] = { ...states[id], state: "unavailable" };
+        el.hass = { ...data, states, language: c.language, locale: { language: c.language }, themes: { darkMode: c.dark }, callService: async () => {},
                     callWS: async (m) => ({ response: { [m.target?.entity_id]: data.weeks[m.target?.entity_id] } }) };
         box.appendChild(el);
         await frame();
@@ -89,7 +98,7 @@ test("the banner's status pill: beside the whole title or under the subtitle, wh
   await page.close();
   assert.ok(results.length >= cases.length, "a case without a banner");
   for (const r of results) {
-    const at = `${r.type}${r.zoom ? " zoomed" : ""} ${r.variant} ${r.language} ${r.dark ? "dark" : "light"} ${r.width}px`;
+    const at = `${r.type}${r.zoom ? " zoomed" : ""}${r.zone ? ` ${r.zone}` : ""} ${r.variant} ${r.language} ${r.dark ? "dark" : "light"} ${r.width}px`;
     assert.ok(r.cut !== null, `no pill: ${at}`);
     if (r.width <= 200) assert.ok(r.dot, `pill label shown at ${at}`);
     if (!r.dot) assert.ok(r.cut <= 0.5, `pill "${r.label}" cut by ${r.cut}px: ${at}`);

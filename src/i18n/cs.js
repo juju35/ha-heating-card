@@ -8,6 +8,7 @@ export default {
   st_off: "Vypnuto",
   st_paused: "Pozastaveno",
   st_unavailable: "Nedostupné",
+  st_sensors: "Pouze senzory",
   st_defrosting: "Odmrazování",
   zones_heating: "Topí {n} z {total} zón",
   zones_none: "{total} zón, žádná netopí",

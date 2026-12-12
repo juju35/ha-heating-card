@@ -8,6 +8,7 @@ export default {
   st_off: "Ki",
   st_paused: "Szüneteltetve",
   st_unavailable: "Nem elérhető",
+  st_sensors: "Csak érzékelők",
   st_defrosting: "Leolvasztás",
   zones_heating: "{total} zónából {n} fűt",
   zones_none: "{total} zóna, egyik sem fűt",

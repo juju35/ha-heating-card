@@ -98,6 +98,16 @@ export const BASE_STYLE = `${ART_STYLE}
   .st.heating .dot { animation: hc-blink 1.6s ease-in-out infinite; }
   button { font: inherit; cursor: pointer; border: none; }
   button:disabled { cursor: default; opacity: .45; }
+  /* No filled button (ha-* charter, the same in every card): a see-through face and a 1 px outline at 18 % of the text
+     color at rest, a light accent tint on hover; the active one (on, selected, the popup's Apply) in the accent color —
+     outline, icon and text. The padding is 1 px less than before the outline, so the buttons keep their size. */
+  :is(.round, .seg, .toggle) { --hc-acc: var(--seg-color, var(--hc-color)); }
+  :is(.act, .btn) { --hc-acc: var(--ac); }
+  :is(.round, .seg, .toggle, .act, .btn) { box-sizing: border-box; background: transparent; color: var(--primary-text-color);
+         border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); transition: background .2s, border-color .2s, color .2s; }
+  :is(.round, .seg, .toggle, .act, .btn):not(:disabled):hover { background: color-mix(in srgb, var(--hc-acc) 8%, transparent); border-color: color-mix(in srgb, var(--hc-acc) 40%, transparent); }
+  :is(.round, .seg, .toggle, .act).on, .btn.primary { border-color: color-mix(in srgb, var(--hc-acc) 60%, transparent); color: color-mix(in srgb, var(--hc-acc) 40%, var(--primary-text-color, #212121)); }
+  :is(.round, .seg, .toggle, .act).on .icon, .btn.primary .icon { color: var(--hc-acc); }
   .zoom { all: unset; flex: none; cursor: pointer; width: 24px; height: 24px; margin: -4px -4px -4px 0; border-radius: 50%; align-self: flex-start;
           display: grid; place-items: center; color: var(--secondary-text-color); }
   .zoom .icon { width: 16px; height: 16px; }
@@ -135,7 +145,7 @@ export const BASE_STYLE = `${ART_STYLE}
   .pellets.fuel .ptrack i { background: linear-gradient(90deg, #e67700, #fab005); }
   .pellets.low .ptrack i { background: var(--hc-warn); }
   .stiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
-  .stile { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; cursor: pointer;
+  .stile { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; cursor: pointer;
            background: var(--secondary-background-color, rgba(127,127,127,.08)); min-width: 0; }
   .stile .sl { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .stile .sl .icon { width: 14px; height: 14px; flex: none; }
@@ -156,34 +166,31 @@ export const BASE_STYLE = `${ART_STYLE}
   .section-title.toggle-section { cursor: pointer; user-select: none; }
   .section-title .chevron { margin-left: auto; transition: transform .2s ease; }
   .section-title[aria-expanded="false"] .chevron { transform: rotate(-90deg); }
-  /* Segmented buttons: smoked glass, the selected one raised with its icon in the accent color, never filled. */
-  .segments { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--secondary-background-color, rgba(128,128,128,.1)); }
-  .seg { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; border-radius: 9px;
-         font-size: 12px; font-weight: 500; background: none; color: var(--secondary-text-color); transition: background .2s, color .2s; }
+  /* A row of choices (modes, presets, pilot wire orders, power levels): outlined buttons, the selected one in its accent color. */
+  /* Each button as wide as its whole label (« Frost protection », « Ochrona przed mrozem »), the room left shared out;
+     when the labels do not fit on one row, the row wraps (as the option toggles) rather than cutting them, and a label
+     wider than the whole row wraps between its words. The padding keeps the height of the former segmented row (its
+     3 px rail included). */
+  .segments { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg { flex: 1 1 auto; min-width: 0; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 3px; border-radius: 10px;
+         font-size: 12px; font-weight: 500; }
   .seg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seg .icon { flex: none; }
+  .seg .sl { white-space: normal; text-overflow: clip; text-align: center; line-height: 1.2; overflow-wrap: break-word; }
   .seg .tag { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; margin-left: -2px; }
   .seg:not(.short) .tag { display: none; }
   .seg .icon { width: 16px; height: 16px; }
-  .seg.short { flex: 0 0 auto; padding: 6px 10px; }
-  .seg.on { background: var(--card-background-color, #fff); color: var(--seg-color, var(--hc-text)); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
-  .seg.on .icon { color: var(--seg-color, var(--hc-color)); }
+  .seg.short { flex: 0 0 auto; padding: 8px 9px; }
   /* A stove's power levels: numbers only, every one always shown. */
   .segments.levels .seg { font-size: 14px; font-variant-numeric: tabular-nums; }
   .segments.levels .seg .sl, .segments.levels .seg:not(.on) .sl { display: inline; }
   /* A level or the power button pressed and not reported yet: a ring in the card's color, pulsing. */
   .seg.pending, .round.pending { color: var(--hc-color); box-shadow: inset 0 0 0 1.5px var(--hc-color); animation: hc-pulse 1s ease-in-out infinite; }
-  .round { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none;
-           background: var(--secondary-background-color, rgba(128,128,128,.12)); color: var(--primary-text-color); }
+  .round { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; padding: 0; }
   .round .icon { width: 20px; height: 20px; }
-  .round.on, .round.tint { background: color-mix(in srgb, var(--hc-color) 16%, transparent); color: var(--hc-color); }
-  .round.on:hover:not(:disabled), .round.tint:hover:not(:disabled) { background: color-mix(in srgb, var(--hc-color) 24%, transparent); }
-  .power.on .icon { color: var(--hc-color); }
   .toggles { display: flex; flex-wrap: wrap; gap: 6px; }
-  .toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 4px 9px 4px 6px; border-radius: 12px;
-            background: var(--secondary-background-color, rgba(128,128,128,.12)); color: var(--secondary-text-color); }
+  .toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 3px 8px 3px 5px; border-radius: 12px; }
   .toggle .icon { width: 15px; height: 15px; }
-  .toggle.on { background: color-mix(in srgb, var(--hc-color) 16%, transparent); color: var(--hc-text); }
-  .toggle.on .icon { color: var(--hc-color); }
   /* Narrow card: the status pill keeps only its dot, its text clipped (still in the tooltip and for screen readers). */
   @container hc-card (max-width: 230px) { .header { gap: 6px; } }
   @container hc-card (max-width: 200px) {
@@ -231,6 +238,9 @@ export const BANNER_STYLE = `
                  color: color-mix(in srgb, var(--hc-color) 45%, #0d2a45); }
   .banner.night .bst { background: color-mix(in srgb, var(--hc-color) 30%, rgba(8,18,38,.55)); color: color-mix(in srgb, var(--hc-color) 35%, #ffffff); }
   .banner .bst .dot { width: 7px; height: 7px; }
+  /* Measured at its whole width (not the 50 % cap of .st), so a label that does not fit beside the title goes under it
+     whole instead of being cut (« Sensors … », « Unavaila… », #60). */
+  .banner .trow > .bst { max-width: none; }
   /* Otherwise the pill on a line of its own under the subtitle, which keeps one line; when that does not fit above the
      ground strip, or on a card of 200 px or less, its dot alone (its label kept for screen readers and in its title). */
   .titles.below .trow { display: contents; } .banner .titles.below .bst { grid-row: 3; justify-self: start; max-width: 100%; margin-top: 3px; }
@@ -305,8 +315,7 @@ export const FULL_STYLE = `
   .tval small { font-size: 14px; color: var(--secondary-text-color); }
   .tv.pending .tval { color: var(--hc-text); }
   .tl { font-size: 11px; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .04em; }
-  .stepper .round { width: 44px; height: 44px; background: color-mix(in srgb, var(--hc-color) 16%, transparent); color: var(--hc-color); }
-  .stepper .round:hover:not(:disabled) { background: color-mix(in srgb, var(--hc-color) 24%, transparent); }
+  .stepper .round { width: 44px; height: 44px; }
   /* The scale under the target: from the entity's minimum to its maximum, filled up to the target, the room
      temperature as a tick. */
   .scale { position: relative; height: 6px; border-radius: 3px; margin: 2px 6px 0; background: var(--secondary-background-color, rgba(128,128,128,.18)); }
@@ -353,7 +362,7 @@ export const FULL_STYLE = `
     .hero { gap: 10px; }
     .picture { width: 60px; height: 70px; }
     .zone { flex: none; }
-    .segments .seg:not(.on) { flex: 0 0 auto; padding: 6px 8px; }
+    .segments .seg:not(.on) { flex: 0 0 auto; padding: 8px 7px; }
     .segments .seg:not(.on) .sl { display: none; }
     .segments .seg:not(.on) .tag { display: inline; }
   }
@@ -364,7 +373,7 @@ export const FULL_STYLE = `
     .tval { font-size: 24px; }
     .hero { flex-wrap: wrap; justify-content: center; row-gap: 6px; }
     .hero .info { flex-basis: 100%; }
-    .segments:has(.short) .seg { flex: 1 1 0; padding: 6px 2px; }
+    .segments:has(.short) .seg { flex: 1 1 0; padding: 8px 1px; }
   }
 `;
 
@@ -413,7 +422,7 @@ export const OVERVIEW_STYLE = `
   :is(.tile, .act, .btn):focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
   /* Summary: zones heating, average temperature (coldest – warmest), average target. */
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; }
-  .stat { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 9px; border-radius: 12px;
+  .stat { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 9px; border-radius: 10px;
           background: var(--secondary-background-color, rgba(128,128,128,.1)); }
   .si { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
         background: color-mix(in srgb, var(--sc) 16%, transparent); color: var(--sc); }
@@ -430,14 +439,11 @@ export const OVERVIEW_STYLE = `
   .chip.pw .icon { color: var(--pc); }
   /* An alert's icon pulses, wherever it shows. */
   .overview .chip.warn .icon { animation: hc-pulse 2s ease-in-out infinite; }
-  /* Quick actions for every zone: smoked glass, the icon in the order's color, never filled. */
+  /* Quick actions for every zone: outlined (see the buttons above), the order in effect everywhere in its color. */
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .al { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); margin-right: 2px; }
-  .act { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px 5px 7px; border-radius: 16px; font-size: 12px; font-weight: 500;
-         background: var(--secondary-background-color, rgba(128,128,128,.12)); color: var(--primary-text-color); border: 1px solid transparent; transition: background .2s, border-color .2s; }
-  .act .icon { width: 16px; height: 16px; color: var(--ac); }
-  .act:hover:not(:disabled) { background: color-mix(in srgb, var(--ac) 14%, var(--secondary-background-color, rgba(128,128,128,.12))); }
-  .act.on { border-color: color-mix(in srgb, var(--ac) 45%, transparent); background: color-mix(in srgb, var(--ac) 12%, transparent); }
+  .act { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px 5px 7px; border-radius: 16px; font-size: 12px; font-weight: 500; }
+  .act .icon { width: 16px; height: 16px; color: var(--secondary-text-color); }
   /* The zones, floor by floor. */
   .groups { display: flex; flex-direction: column; gap: 10px; }
   .gtitle { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; font-weight: 500; text-transform: uppercase;
@@ -450,19 +456,16 @@ export const OVERVIEW_STYLE = `
   .tiles.fixed { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
   /* A zone: its state icon, name, room temperature and target, state, and what needs a look. */
   .tile { position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box; min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr);
-          grid-template-areas: "ic name" "ic temp" "ic sub" "more more"; column-gap: 8px; align-items: center; align-content: start; padding: 8px;
-          border-radius: 12px; background: var(--secondary-background-color, rgba(128,128,128,.1)); border: 1px solid transparent; transition: background .2s, border-color .2s; }
+          grid-template-areas: "ic name" "ic temp" "ic sub" "more more"; column-gap: 8px; align-items: center; align-content: start; padding: 8px 16px 8px 8px;
+          border-radius: 10px; background: var(--secondary-background-color, rgba(128,128,128,.1)); border: 1px solid transparent; transition: background .2s, border-color .2s; }
   .tile[role="button"] { cursor: pointer; }
   .tile[role="button"]:hover { background: color-mix(in srgb, var(--zc) 10%, var(--secondary-background-color, rgba(128,128,128,.1))); }
-  .tile.on { border-color: color-mix(in srgb, var(--zc) 25%, transparent); }
-  .tile.alert { border-color: color-mix(in srgb, var(--hc-warn) 50%, transparent); }
   .tile.na { opacity: .6; }
-  /* The warmth of a zone: a glow rising from the bottom of its tile, breathing while it heats. */
-  .tile::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .6s;
-                  background: linear-gradient(to top, color-mix(in srgb, var(--zc) 24%, transparent), transparent 75%); }
-  .tile.active::before { opacity: 1; animation: hc-glow 3.2s ease-in-out infinite; }
-  .tile.pw-eco::before { opacity: .6; animation: hc-breathe-glow 4s ease-in-out infinite; }
-  .tile.pw-frost::before { opacity: .3; }
+  /* Tile B look: a neutral background whatever the state — the state reads from the icon or the device, the coloured
+     state line and the status dot in the corner (amber alert, the zone's colour while on, grey at rest). */
+  .sdot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--disabled-text-color, #9e9e9e); opacity: .55; }
+  .sdot.on { background: var(--zc); opacity: 1; }
+  .sdot.warn { background: var(--hc-warn); opacity: 1; }
   .tbadge { grid-area: ic; align-self: start; position: relative; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
             background: color-mix(in srgb, var(--zc) 16%, transparent); color: var(--zc); }
   .tbadge .icon { width: 18px; height: 18px; }
@@ -504,10 +507,12 @@ export const OVERVIEW_STYLE = `
   /* Compact tiles: one line each, the temperature at the right, an alert as a dot on the icon. */
   .tiles.compact { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .tiles.compact.fixed { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
-  .compact .tile { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "ic name temp"; padding: 6px 8px 6px 6px; }
+  .compact .tile { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "ic name temp"; padding: 6px 16px 6px 6px; }
+  .compact .sdot { top: 50%; margin-top: -3.5px; }
+  .compact .sdot.warn { display: none; }
   .compact .tbadge { width: 28px; height: 28px; align-self: center; }
   .compact .tbadge .icon { width: 16px; height: 16px; }
-  .compact .tile:has(.tpic) { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 4px 8px 4px 4px; }
+  .compact .tile:has(.tpic) { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 4px 16px 4px 4px; }
   .compact .tbadge.tpic, .compact .tpic .picture { width: 30px; height: 35px; }
   .compact .ttemp b { font-size: 14px; }
   .compact .ttemp small, .compact .tsub, .compact .tmore, .compact .heat { display: none; }
@@ -521,13 +526,9 @@ export const OVERVIEW_STYLE = `
   .mzones { font-size: 13px; line-height: 1.4; color: var(--primary-text-color); }
   .mskip { font-size: 12px; line-height: 1.4; color: var(--secondary-text-color); }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 6px 12px; border-radius: 18px; font-size: 13px; font-weight: 500;
-         background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--primary-text-color); }
+  /* Cancel outlined, Apply in the order's color (see the buttons above). */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 5px 11px; border-radius: 18px; font-size: 13px; font-weight: 500; }
   .btn .icon { width: 18px; height: 18px; }
-  .btn:hover { background: color-mix(in srgb, var(--ac) 12%, var(--secondary-background-color, rgba(127,127,127,.12))); }
-  .btn.primary { background: color-mix(in srgb, var(--ac) 16%, transparent); color: color-mix(in srgb, var(--ac) 60%, var(--primary-text-color)); }
-  .btn.primary .icon { color: var(--ac); }
-  .btn.primary:hover { background: color-mix(in srgb, var(--ac) 24%, transparent); }
   /* Narrow: the quick actions keep their icon (their label stays in the tooltip and for screen readers), then the
      summary stacks. */
   @container (max-width: 360px) {
@@ -543,7 +544,7 @@ export const OVERVIEW_STYLE = `
   }
   @container (max-width: 230px) {
     .al { flex-basis: 100%; }
-    .tile { grid-template-columns: 26px minmax(0, 1fr); column-gap: 6px; padding: 6px; }
+    .tile { grid-template-columns: 26px minmax(0, 1fr); column-gap: 6px; padding: 6px 14px 6px 6px; }
     .tbadge { width: 26px; height: 26px; }
     .tbadge .icon { width: 15px; height: 15px; }
     .tile:has(.tpic) { grid-template-columns: 34px minmax(0, 1fr); padding-left: 4px; }

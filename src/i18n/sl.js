@@ -8,6 +8,7 @@ export default {
   st_off: "Izklopljeno",
   st_paused: "Začasno ustavljeno",
   st_unavailable: "Ni na voljo",
+  st_sensors: "Samo senzorji",
   st_defrosting: "Odtajevanje",
   zones_heating: "Greje {n} od {total} con",
   zones_none: "{total} con, nobena ne greje",
