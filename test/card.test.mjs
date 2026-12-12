@@ -687,6 +687,17 @@ test("a fan-only climate entity is told by its feature bits, on / off included",
   assert.equal(ductAt(9), true);
 });
 
+test("a duct's fan speeds read as Home Assistant translates them", () => {
+  const hass = aguaHass();
+  hass.formatEntityAttributeValue = (st, attr, v) => (attr === "fan_mode" && st.entity_id.includes("canalization") ? { OFF: "Off", A: "Auto" }[v] : undefined);
+  const h = html(card({ entity: "climate.poele_maison" }, hass));
+  assert.match(h, /data-action="stove_fan" data-value="A"[^>]*aria-label="[^"]*Auto"><span class="sl">Auto<\/span>/);
+  assert.match(h, /data-action="stove_fan" data-value="OFF"[^>]*><span class="sl">Off<\/span>/);
+  // No translation: the raw value; the power levels are never formatted as fan modes.
+  assert.match(h, /data-action="stove_fan" data-value="3"[^>]*><span class="sl">3<\/span>/);
+  assert.match(h, /data-action="stove_power" data-value="5"[^>]*><span class="sl">5<\/span>/);
+});
+
 test("the fan mode dropdown is hidden only for an Agua IOT stove whose fan modes are its power levels", () => {
   const dropdown = (h) => /data-service="set_fan_mode"/.test(html(card({ entity: "climate.poele_maison" }, h)));
   assert.equal(dropdown(aguaHass()), false);

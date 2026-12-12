@@ -1396,10 +1396,13 @@ export class HeatingCard extends HTMLElement {
       this._clearLevel(entity);
       wait = null;
     }
+    // A duct's fan speeds read as Home Assistant translates them (« Off », « Auto »), the raw value when it has none.
+    const st = action === "stove_fan" ? this._hass?.states?.[entity] : null;
+    const text = (o) => (st && this._hass.formatEntityAttributeValue?.(st, "fan_mode", o)) || o;
     const btns = opts
       .map((o) => {
         const on = o === cur;
-        return `<button class="seg${on ? " on" : ""}${o === wait ? " pending" : ""}"${o === wait ? ' aria-busy="true"' : ""} data-action="${action}" data-value="${esc(o)}" data-entity="${esc(entity)}" data-zone="${z.index}" aria-pressed="${on}" aria-label="${esc(`${label} ${o}`)}"><span class="sl">${esc(o)}</span></button>`;
+        return `<button class="seg${on ? " on" : ""}${o === wait ? " pending" : ""}"${o === wait ? ' aria-busy="true"' : ""} data-action="${action}" data-value="${esc(o)}" data-entity="${esc(entity)}" data-zone="${z.index}" aria-pressed="${on}" aria-label="${esc(`${label} ${text(o)}`)}"><span class="sl">${esc(text(o))}</span></button>`;
       })
       .join("");
     return `<div class="field-label" id="${id}">${esc(label)}</div><div class="segments levels" role="group" aria-labelledby="${id}">${btns}</div>`;
