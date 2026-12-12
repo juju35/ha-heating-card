@@ -255,6 +255,9 @@ language: en
 | `show_controls` | All | `true` | Modes, power, target, presets and option toggles (the overview's full card) |
 | `show_presets` | All | `true` | The preset buttons (*Away*, *Home*, *Eco*…) of the full card and of the full card the mini card and the overview unfold into; `false` hides them and keeps the modes, target and power |
 | `presets` | All | All | YAML only. The presets offered, e.g. `[eco, comfort]` (the preset ids of the thermostat); an empty list `[]` hides the row |
+| `show_timed_preset` | All | All | Versatile Thermostat only: the timer button beside the presets, to set a preset for a while (`versatile_thermostat.set_timed_preset`; the previous preset comes back afterwards). Default `true` |
+| `timed_preset_durations` | All | All | YAML only. The durations offered by the timer, in minutes. Default `[15, 30, 60, 120, 180]` |
+| `timed_preset_presets` | All | All | YAML only. The presets offered by the timer, e.g. `[boost, comfort]`. Default: the thermostat's presets |
 | `show_options` | All | `true` | The *Options* section (the thermostat's other switches: child lock, window detection…); `false` hides it and keeps the other controls |
 | `exclude` | All | — | Full and mini cards: option toggles left out of *Options* (switch entity ids), e.g. `[switch.living_room_child_lock]`. On the overview, it also leaves out zones and radiators (see [Overview options](#overview-options)) |
 | `show_sensors` | All | `true` | Valve, battery, humidity, outdoor temperature and power chips (the overview's full card) |

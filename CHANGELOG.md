@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.0 - 2026-12-12
+
+### Features
+- Versatile Thermostat: a timer button beside the presets sets a preset for a while (timed preset), its time left shown in the status, Stop now to end it early (#62).
+
 ## 1.13.1 - 2026-12-10
 
 ### Fixes
