@@ -3,8 +3,8 @@ import { esc, fmtNum, humanize, intlLocale, lang, numOf, t, unavailable } from "
 import { svgIcon } from "./icons.js";
 import { BOOST, HEAT, IDLE, MODE_COLORS, MODE_ICONS, PILOT_COLORS } from "./colors.js";
 import { COMFORT_TAGS, PILOT_ICONS, PILOT_ORDER, pilotMode, presetIcon, presetKey } from "./presets-pilot-wire.js";
-import { BATTERY_LOW, CLIMATE_FAN_MODE, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
-import { BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, nameOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
+import { BATTERY_LOW, CLIMATE_FAN_MODE, LEVEL_WAIT, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
+import { AGUA_IOT, BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, isFanOnly, nameOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
 import { SCHEDULES, fetchWeek, isScheduler, schedulerWeek, weekNow } from "./schedules.js";
 import { art, variantOf } from "./illustrations.js";
 import { BANNER_DEVICES, BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme } from "./illustrated-header.js";
@@ -319,6 +319,8 @@ export class HeatingCard extends HTMLElement {
     clearInterval(this._tick);
     clearTimeout(this._tempTimer);
     clearTimeout(this._settleTimer);
+    for (const b of this._levelBusy?.values() || []) clearTimeout(b.timer);
+    this._levelBusy = null;
     // Detached mid-debounce (dashboard edit, zoom): the pending target is sent now instead of being lost.
     const p = this._pending;
     if (p && !p.sent && this._hass) this._call("climate", "set_temperature", { entity_id: p.entity, ...p.data });
@@ -800,6 +802,19 @@ export class HeatingCard extends HTMLElement {
       const dom = e.stove_fan.split(".")[0];
       fan = dom === "fan" ? (fs.state === "off" ? this._t("st_off") : fs.attributes.percentage != null ? `${fs.attributes.percentage} %` : this._fmtState(e.stove_fan)) : dom === "number" ? fmt(e.stove_fan) : this._fmtState(e.stove_fan);
     }
+    // Else the fan-only climate entities of the stove's device (a duct each on Agua IOT: their fan mode is the speed;
+    // the stove's own fan mode is its power level).
+    const hass = this._hass;
+    const fans = fs ? [] : deviceEntities(hass, deviceOf(hass, z.id))
+      .map((d) => d.entity_id)
+      .filter((id) => id !== z.id && id.startsWith("climate.") && isFanOnly(this._st(id)) && !unavailable(this._st(id)))
+      .map((id) => {
+        const f = this._st(id).attributes;
+        const options = Array.isArray(f.fan_modes) ? f.fan_modes.map(String) : [];
+        const name = String(f.friendly_name || "").replace(deviceName(hass, id), "").trim();
+        return { id, name, value: String(f.fan_mode), options };
+      })
+      .filter((f) => f.options.length >= 2 && f.options.length <= 9 && f.options.includes(f.value));
     let alarm = this._alarm(e.stove_alarm);
     if (!alarm && phase === "alarm") alarm = statusText ? `${this._t("ph_alarm")} · ${statusText}` : this._t("ph_alarm");
     return {
@@ -810,6 +825,7 @@ export class HeatingCard extends HTMLElement {
       pelletsLow: st(e.pellets_low)?.state === "on" || (pellets != null && pelUnit === "%" && pellets <= 10),
       flue,
       fan,
+      fans,
       alarm,
       ignitions: numOf(st(e.ignitions)),
     };
@@ -850,7 +866,7 @@ export class HeatingCard extends HTMLElement {
     const as = id ? this._st(id) : null;
     if (!as || unavailable(as)) return null;
     if (id.startsWith("binary_sensor.")) return as.state === "on" ? this._t("ph_alarm") : null;
-    return /^(none|ok|0|no_?alarm|no alarm|aucune?|keine?|ninguna?|nessun[oa]?|-|)$/i.test(String(as.state).trim()) ? null : `${this._t("ph_alarm")} · ${this._fmtState(id)}`;
+    return /^(none|ok|0|no_?alarm|no alarm|aucune?|keine?|ninguna?|nessun[oa]?|-+|)$/i.test(String(as.state).trim()) ? null : `${this._t("ph_alarm")} · ${this._fmtState(id)}`;
   }
 
   // Minutes as a duration: *30 min*, *1 h 30 min*.
@@ -1185,9 +1201,7 @@ export class HeatingCard extends HTMLElement {
     // button next to them.
     const modes = hvac.filter((x) => x !== "off");
     const canOff = hvac.includes("off") || f & CLIMATE_TURN_OFF;
-    const power = canOff
-      ? `<button class="round power${m.on ? " on" : ""}" data-action="power" data-zone="${z.index}" aria-pressed="${m.on}" title="${esc(this._t("power"))}" aria-label="${esc(this._t("power"))}">${svgIcon("power")}</button>`
-      : "";
+    const power = canOff ? this._powerBtn(m, z.index) : "";
     const segs = this._segments("hvac", modes, m.mode, (o) => this._modeLabel(z.id, o), (o) => MODE_ICONS[o], ` data-zone="${z.index}"`);
     // Without mode buttons, the power button sits next to the target instead of on a row of its own.
     const row = segs ? `<div class="controls-row">${segs}${power}</div>` : "";
@@ -1216,7 +1230,7 @@ export class HeatingCard extends HTMLElement {
     // A Versatile Thermostat: the timer button beside the presets (a preset for a while, #62).
     const timer = this._timerButton(m);
     if (timer) presetHtml = `<div class="controls-row">${presetHtml || "<span></span>"}${timer}</div>`;
-    return `<div class="section">${row}${stepper}${presetHtml}${m.on ? this._selects(z, a, f) : ""}</div>`;
+    return `<div class="section">${row}${stepper}${presetHtml}${m.on ? this._selects(z, a, f, m.stove) : ""}</div>`;
   }
 
   // The timed preset's button (#62): lit while a timed preset runs, its time left in its tooltip.
@@ -1278,7 +1292,7 @@ export class HeatingCard extends HTMLElement {
 
   // The fan and swing modes, and the target humidity, of a thermostat that has them (as ha-climate-air-card's thermostat
   // card): dropdowns calling climate.set_fan_mode, set_swing_mode, set_swing_horizontal_mode and set_humidity.
-  _selects(z, a, f) {
+  _selects(z, a, f, stove) {
     const field = (label, data, options, current, text) =>
       `<label class="field"><span>${esc(label)}</span><select ${data} data-zone="${z.index}">${options
         .map((o) => `<option value="${esc(o)}"${String(o) === String(current) ? " selected" : ""}>${esc(text(o))}</option>`)
@@ -1286,6 +1300,9 @@ export class HeatingCard extends HTMLElement {
     const attr = (flag, key, list, service) => {
       const options = a[list] || [];
       if (!(f & flag) || options.length < 2) return "";
+      // An Agua IOT stove's fan modes are its power levels, shown as buttons already.
+      const levels = key === "fan_mode" && stove?.power?.id && AGUA_IOT.test(this._hass.entities?.[z.id]?.platform || "") ? this._powerLevels(stove.power) : null;
+      if (levels && levels.length === options.length && levels.every((l, i) => l === String(options[i]))) return "";
       const text = (o) => this._hass.formatEntityAttributeValue?.(this._st(z.id), key, o) || humanize(o);
       return field(this._t(key), `data-action="attr" data-service="${service}" data-attr="${key}"`, options, a[key], text);
     };
@@ -1385,31 +1402,89 @@ export class HeatingCard extends HTMLElement {
       let power = "";
       const p = sv.power;
       if (p?.id && p.value != null) {
-        const n = Math.round((p.max - p.min) / p.step) + 1;
-        const opts = n >= 2 && n <= 9 ? Array.from({ length: n }, (_, i) => String(+(p.min + i * p.step).toFixed(2))) : null;
+        const opts = this._powerLevels(p);
         const cur = String(+Number(p.value).toFixed(2));
         power = opts
-          ? `<div class="field-label" id="sp-${this._uid}-${z.index}">${esc(this._t("stove_power"))}</div><div class="segments levels" role="group" aria-labelledby="sp-${this._uid}-${z.index}">${opts
-              .map((o) => {
-                const on = o === cur;
-                return `<button class="seg${on ? " on" : ""}" data-action="stove_power" data-value="${esc(o)}" data-entity="${esc(p.id)}" data-zone="${z.index}" aria-pressed="${on}" aria-label="${esc(`${this._t("stove_power")} ${o}`)}"><span class="sl">${esc(o)}</span></button>`;
-              })
-              .join("")}</div>`
+          ? this._levels(z, "stove_power", this._t("stove_power"), p.id, opts, cur)
           : `<div class="line">${svgIcon("flash")}<span>${esc(`${this._t("stove_power")} ${fmtNum(this._locale(), p.value)}`)}</span></div>`;
       } else if (p?.value != null) power = `<div class="line">${svgIcon("flash")}<span>${esc(`${this._t("stove_power")} ${fmtNum(this._locale(), p.value)}`)}</span></div>`;
+      const fanSel = sv.fans.map((f) => this._levels(z, "stove_fan", sv.fans.length > 1 && f.name ? `${this._t("stove_fan")} · ${f.name}` : this._t("stove_fan"), f.id, f.options, f.value)).join("");
       const pel = this._bar("pellets", z.ent.pellets, "pellets", this._t("pellets"), sv.pellets, sv.pelletsLow);
       const tiles = [
         ...this._boilerTiles(m),
-        this._tile("thermometer", this._t("flue_gas"), sv.flue, z.ent.flue_gas),
-        this._tile("fan", this._t("stove_fan"), sv.fan, z.ent.stove_fan),
-        this._tile("pellets", this._t("pellets"), sv.pelletsText, z.ent.pellets),
-        this._tile("fire", this._t("ignitions"), sv.ignitions != null ? fmtNum(this._locale(), sv.ignitions, 0) : null, z.ent.ignitions),
+        this._statTile("thermometer", this._t("flue_gas"), sv.flue, z.ent.flue_gas),
+        sv.fans.length ? "" : this._statTile("fan", this._t("stove_fan"), sv.fan, z.ent.stove_fan),
+        this._statTile("pellets", this._t("pellets"), sv.pelletsText, z.ent.pellets),
+        this._statTile("fire", this._t("ignitions"), sv.ignitions != null ? fmtNum(this._locale(), sv.ignitions, 0) : null, z.ent.ignitions),
       ].join("");
-      body = `${phases}${power}${pel}${tiles ? `<div class="stiles">${tiles}</div>` : ""}`;
+      body = `${phases}${power}${fanSel}${pel}${tiles ? `<div class="stiles">${tiles}</div>` : ""}`;
     }
     // A pellet boiler burns as a stove does: the same section, titled as a boiler, with its water readings.
     const boiler = !!m.boiler;
     return `<div class="section stove" style="--hc-color:${m.color}">${this._sectionTitle("stove", boiler ? "boiler" : "stove", this._t(boiler ? "sec_boiler" : "sec_stove"))}${body}</div>`;
+  }
+
+  // A level pressed (a stove's power or fan speed): the button shows it is taken into account (`pending`) until the
+  // entity reports the level, the call fails or LEVEL_WAIT passes, since a cloud stove takes a while to answer.
+  _setLevel(entity, value, run) {
+    this._clearLevel(entity);
+    this._levelBusy ??= new Map();
+    const timer = setTimeout(() => {
+      this._clearLevel(entity);
+      this._refresh();
+    }, LEVEL_WAIT);
+    this._levelBusy.set(entity, { value: String(value), timer });
+    this._refresh();
+    return run().then((ok) => {
+      if (!ok && this._levelBusy?.has(entity)) {
+        this._clearLevel(entity);
+        this._refresh();
+      }
+      return ok;
+    });
+  }
+
+  _clearLevel(entity) {
+    clearTimeout(this._levelBusy?.get(entity)?.timer);
+    this._levelBusy?.delete(entity);
+  }
+
+  // The on / off button: pending (as a pressed level) until the zone reports the state asked for.
+  _powerBtn(m, zone) {
+    const key = `power:${m.z.id}`;
+    let wait = this._levelBusy?.get(key)?.value;
+    if (wait === String(m.on)) {
+      this._clearLevel(key);
+      wait = null;
+    }
+    const label = esc(this._t("power"));
+    return `<button class="round power${m.on ? " on" : ""}${wait != null ? " pending" : ""}"${wait != null ? ' aria-busy="true"' : ""} data-action="power" data-zone="${zone}" aria-pressed="${m.on}" title="${label}" aria-label="${label}">${svgIcon("power")}</button>`;
+  }
+
+  // The power levels a stove's number offers as strings (2 to 9 of them), else null.
+  _powerLevels(p) {
+    const n = Math.round((p.max - p.min) / p.step) + 1;
+    return n >= 2 && n <= 9 ? Array.from({ length: n }, (_, i) => String(+(p.min + i * p.step).toFixed(2))) : null;
+  }
+
+  // Levels as segmented buttons (a stove's power, its fan speed): the one at `cur` is on, a press runs `action`.
+  _levels(z, action, label, entity, opts, cur) {
+    const id = `${action}-${this._uid}-${z.index}-${entity.replace(/\W/g, "_")}`;
+    let wait = this._levelBusy?.get(entity)?.value;
+    if (wait === cur) {
+      this._clearLevel(entity);
+      wait = null;
+    }
+    // A duct's fan speeds read as Home Assistant translates them (« Off », « Auto »), the raw value when it has none.
+    const st = action === "stove_fan" ? this._hass?.states?.[entity] : null;
+    const text = (o) => (st && this._hass.formatEntityAttributeValue?.(st, "fan_mode", o)) || o;
+    const btns = opts
+      .map((o) => {
+        const on = o === cur;
+        return `<button class="seg${on ? " on" : ""}${o === wait ? " pending" : ""}"${o === wait ? ' aria-busy="true"' : ""} data-action="${action}" data-value="${esc(o)}" data-entity="${esc(entity)}" data-zone="${z.index}" aria-pressed="${on}" aria-label="${esc(`${label} ${text(o)}`)}"><span class="sl">${esc(text(o))}</span></button>`;
+      })
+      .join("");
+    return `<div class="field-label" id="${id}">${esc(label)}</div><div class="segments levels" role="group" aria-labelledby="${id}">${btns}</div>`;
   }
 
   // A level as a bar (a stove's pellets, an oil tank's fuel), in the warning color when low; "" without a level.
@@ -1419,7 +1494,7 @@ export class HeatingCard extends HTMLElement {
   }
 
   // A reading as a tile, opening its entity; "" without a value.
-  _tile(icon, label, value, ent) {
+  _statTile(icon, label, value, ent) {
     return value == null || value === "" ? "" : `<div class="stile"${ent ? ` data-entity="${esc(ent)}" role="button" tabindex="0"` : ""}><span class="sl">${svgIcon(icon)}${esc(label)}</span><span class="sv">${esc(value)}</span></div>`;
   }
 
@@ -1429,10 +1504,10 @@ export class HeatingCard extends HTMLElement {
     if (!b) return [];
     const e = m.z.ent;
     return [
-      this._tile("thermometer", this._t("flow_temp"), b.flow, e.flow_temp),
-      this._tile("thermometer", this._t("return_temp"), b.ret, e.return_temp),
-      this._tile("fire", this._t("modulation"), b.modulation, e.modulation || e.burner),
-      this._tile("gauge", this._t("pressure"), b.pressure, e.pressure),
+      this._statTile("thermometer", this._t("flow_temp"), b.flow, e.flow_temp),
+      this._statTile("thermometer", this._t("return_temp"), b.ret, e.return_temp),
+      this._statTile("fire", this._t("modulation"), b.modulation, e.modulation || e.burner),
+      this._statTile("gauge", this._t("pressure"), b.pressure, e.pressure),
     ];
   }
 
@@ -1443,7 +1518,7 @@ export class HeatingCard extends HTMLElement {
     const closed = this._isCollapsed("boiler");
     let body = "";
     if (!closed) {
-      const tiles = [...this._boilerTiles(m), this._tile("fuel", this._t("fuel"), b.fuelText, z.ent.fuel)].join("");
+      const tiles = [...this._boilerTiles(m), this._statTile("fuel", this._t("fuel"), b.fuelText, z.ent.fuel)].join("");
       body = `${this._bar("fuel", z.ent.fuel, "fuel", this._t("fuel"), b.fuel, b.fuelLow)}${tiles ? `<div class="stiles">${tiles}</div>` : ""}`;
     }
     if (!body && !closed) return "";
@@ -1601,7 +1676,9 @@ export class HeatingCard extends HTMLElement {
       case "pilot":
         return this._setPilot(z, d.entity, d.value);
       case "stove_power":
-        return this._call("number", "set_value", { entity_id: d.entity, value: Number(d.value) });
+        return this._setLevel(d.entity, d.value, () => this._call("number", "set_value", { entity_id: d.entity, value: Number(d.value) }));
+      case "stove_fan":
+        return this._setLevel(d.entity, d.value, () => this._call("climate", "set_fan_mode", { entity_id: d.entity, fan_mode: d.value }));
       case "toggle":
         return this._call("switch", "toggle", { entity_id: d.entity });
       case "temp":
@@ -1658,13 +1735,14 @@ export class HeatingCard extends HTMLElement {
     const modes = st.attributes.hvac_modes || [];
     // A zone paused by Versatile Thermostat's auto start/stop is turned off for good: its mode set to off.
     if (st.state === "off" && autoStopped(st.attributes)) return this._call("climate", "set_hvac_mode", { entity_id: z.id, hvac_mode: "off" });
+    const key = `power:${z.id}`;
     if (st.state !== "off") {
       this._lastMode = { ...this._lastMode, [z.id]: st.state };
-      if (!modes.includes("off")) return this._call("climate", "turn_off", { entity_id: z.id });
-      return this._call("climate", "set_hvac_mode", { entity_id: z.id, hvac_mode: "off" });
+      if (!modes.includes("off")) return this._setLevel(key, false, () => this._call("climate", "turn_off", { entity_id: z.id }));
+      return this._setLevel(key, false, () => this._call("climate", "set_hvac_mode", { entity_id: z.id, hvac_mode: "off" }));
     }
     const mode = [this._lastMode?.[z.id], "heat", "auto", "heat_cool"].find((x) => x && modes.includes(x));
-    return mode ? this._call("climate", "set_hvac_mode", { entity_id: z.id, hvac_mode: mode }) : this._call("climate", "turn_on", { entity_id: z.id });
+    return this._setLevel(key, true, () => (mode ? this._call("climate", "set_hvac_mode", { entity_id: z.id, hvac_mode: mode }) : this._call("climate", "turn_on", { entity_id: z.id })));
   }
 
   // The service call that sets a pilot wire radiator to an order: [domain, service, data], or null when it has none.
@@ -1891,7 +1969,7 @@ export class HeatingMiniCard extends HeatingCard {
       const timer = this._timerButton(m);
       if (timer) btns.push(timer);
       if ((a.hvac_modes || []).includes("off") || (a.supported_features || 0) & CLIMATE_TURN_OFF)
-        btns.push(`<button class="round power${m.on ? " on" : ""}" data-action="power" data-zone="0" aria-pressed="${m.on}" title="${esc(this._t("power"))}" aria-label="${esc(this._t("power"))}">${svgIcon("power")}</button>`);
+        btns.push(this._powerBtn(m, 0));
     }
     return (
       `${this._styles(m.color, MINI_STYLE)}<ha-card class="mini${this._timer ? " dialog-open" : ""}">` +

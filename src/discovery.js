@@ -1,4 +1,5 @@
 // ── Discovery ──────────────────────────────────────────────────────────────────────────────────────────────────
+import { CLIMATE_FAN_MODE, CLIMATE_TURN_OFF, CLIMATE_TURN_ON } from "./feature-flags-timings.js";
 import { pilotMode } from "./presets-pilot-wire.js";
 
 export const dc = (cls) => (st) => st?.attributes.device_class === cls;
@@ -39,7 +40,7 @@ export const ROLES = {
   stove_power: { domain: "number", keys: ["power_level", "heating_power", "combustion_power"], id: /(power_level|heating_power|combustion|flame_power|puissance|leistung|potencia|potenza|_power)$/ },
   pellets: { domain: "sensor", keys: ["pellet_level", "pellet_quantity"], id: /(pellet|granul|hopper|tremie|tank_level|vorrat)/ },
   pellets_low: { domain: "binary_sensor", id: /(pellet|granul|reserve|hopper)/ },
-  flue_gas: { domain: "sensor", keys: ["flue_gas_temperature", "exhaust_temperature", "smoke_temperature"], id: /(flue|fume|smoke|exhaust|abgas|humos|fumi|rook|chimney)/ },
+  flue_gas: { domain: "sensor", keys: ["flue_gas_temperature", "exhaust_temperature", "smoke_temperature"], id: /(flue|fume|smoke|exhaust|abgas|humos|fumi|rook|chimney|flame_temp)/ },
   stove_fan: { domain: ["number", "fan", "select"], id: /(fan|ventil|ventola|ventilador|soufflerie|geblaese)/ },
   stove_alarm: { domain: ["sensor", "binary_sensor"], keys: ["alarm", "error", "last_alarm"], id: /(alarm|error|fault|erreur|fehler|stoerung|allarme|averia)/ },
   ignitions: { domain: "sensor", id: /(ignition|allumage|zuendung|encendido|accensioni)/ },
@@ -83,7 +84,7 @@ export const stovePhase = (text) => {
   if (!t || t === "unknown" || t === "unavailable") return null;
   if (/alarm|error|fault|erreur|fehler|allarme|block|failure/.test(t)) return "alarm";
   if (/cool|extinc|refroid|abk[uü]hl|spegn|apagando|shut|stopping|cleaning|nettoy/.test(t)) return "cooling";
-  if (/ignit|allum|z[uü]nd|encend|accens|start|pre.?heat|heating.?up|warm.?up|load/.test(t)) return "ignition";
+  if (/ignit|allum|z[uü]nd|encend|accens|start|pre.?heat|heating.?up|warm.?up|load|flame.?light|check.?up/.test(t)) return "ignition";
   if (/stand.?by|veille|wait|idle|bereit|attesa|espera|^off$|^aus$|apagad|spent|eteint|éteint|^0$/.test(t)) return t === "off" || t === "0" || /apagad|spent|eteint|éteint|^aus$/.test(t) ? "off" : "standby";
   if (/burn|flame|work|modul|combust|run|marche|brenn|funcion|lavoro|power|heat|^on$|normal|eco/.test(t)) return "burning";
   return null;
@@ -265,6 +266,20 @@ export const withScheduler = (zone, hass, ids, targets) => {
 // thermostat, all its pilot wire radiators, its temperature and humidity sensors when there is no thermostat, and its
 // schedule helper), in the order of the area registry; a thermostat beyond the first of its area, and entities
 // without an area, get a zone of their own. Hidden and configuration entities are left out.
+// A climate entity that only sets a fan speed (supported_features: FAN_MODE) beside a thermostat of its own device: a duct
+// of the stove (Agua IOT's canalizations), not a zone. Alone on its device, it stays what it was.
+// FAN_MODE set, and no feature beyond it and TURN_OFF / TURN_ON (128, 256): no target temperature, preset or mode.
+export const isFanOnly = (st) => {
+  const f = Number(st?.attributes?.supported_features) || 0;
+  return (f & CLIMATE_FAN_MODE) !== 0 && (f & ~(CLIMATE_FAN_MODE | CLIMATE_TURN_OFF | CLIMATE_TURN_ON)) === 0;
+};
+export const isDuct = (hass, id) => {
+  const dev = deviceOf(hass, id);
+  return isFanOnly(hass.states[id]) && !!dev && deviceEntities(hass, dev).some((e) => e.entity_id !== id && e.entity_id.startsWith("climate.") && !isFanOnly(hass.states[e.entity_id]));
+};
+// The integration whose stoves keep their power level as the climate entity's fan mode.
+export const AGUA_IOT = /agua.?iot/;
+
 export const discoverZones = (hass) =>
   memo(hass, "zones", () => {
     const shown = (id) => {
@@ -272,7 +287,7 @@ export const discoverZones = (hass) =>
       return !e?.hidden && !(e?.entity_category && !id.startsWith("select."));
     };
     const ids = Object.keys(hass.states).filter(shown);
-    const thermostats = ids.filter((id) => id.startsWith("climate.") && isThermostat(hass.states[id]));
+    const thermostats = ids.filter((id) => id.startsWith("climate.") && isThermostat(hass.states[id]) && !isDuct(hass, id));
     // The selects of an air conditioner or a fan (a mode select whose options read like pilot wire orders) are theirs,
     // not a pilot wire radiator's: ha-climate-air-card's.
     const notHeating = new Set(

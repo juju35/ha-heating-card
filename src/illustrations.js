@@ -187,7 +187,7 @@ export const art = (variant, s, uid) =>
 export const guessVariant = (text) => {
   const s = String(text).toLowerCase();
   if (/(pellet|granul).{0,24}(boiler|kessel|chaudi|caldaia|caldera|heizung)|(boiler|kessel|chaudi|caldaia|caldera).{0,24}(pellet|granul)|[oö]kofen|oekofen|hargassner|fr[oö]ling|froeling|\bkwb\b|windhager|\beta\b|guntamatic|solarfocus/.test(s)) return "pellet_boiler";
-  if (/stove|po[eê]le|pellet|granul|kaminofen|pelletofen|estufa|stufa|kachelofen|chemin[ée]e|fireplace|insert|palazzetti|edilkamin|maestro|rika|ecoforest|fumis|duepi|extraflame|micronova|piazzetta|j[oø]tul|invicta|godin/.test(s)) return "stove";
+  if (/stove|po[eê]le|pellet|granul|kaminofen|pelletofen|estufa|stufa|kachelofen|chemin[ée]e|fireplace|insert|palazzetti|edilkamin|maestro|rika|ecoforest|fumis|duepi|extraflame|micronova|agua.?iot|klover|piazzetta|j[oø]tul|invicta|godin/.test(s)) return "stove";
   if (/valve|vanne|trv|t[eê]te.?thermo|thermostatic|thermostatique|heizk[oö]rperthermostat|ventil|spirit|eurotronic|danfoss.?ally|e1.?thermostat/.test(s)) return "valve";
   if (/\boil\b|fioul|fuel|heiz[oö]l|[oö]lkessel|oelkessel|gasoil|gas[oó]leo|gasolio|diesel|mazout|webasto|eberspa|afterburner/.test(s)) return "oil_boiler";
   if (/opentherm|otgw|ebusd|ems.?esp|vicare|viessmann|vaillant|my.?pyllant|buderus|nefit|easycontrol|saunier|atag|remeha|baxi|de.?dietrich|chappee|frisquet|immergas|ariston|junkers|boiler|chaudi[eè]re|kessel|therme|caldera|caldaia|ketel/.test(s)) return "gas_boiler";

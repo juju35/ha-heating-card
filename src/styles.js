@@ -184,6 +184,8 @@ export const BASE_STYLE = `${ART_STYLE}
   /* A stove's power levels: numbers only, every one always shown. */
   .segments.levels .seg { font-size: 14px; font-variant-numeric: tabular-nums; }
   .segments.levels .seg .sl, .segments.levels .seg:not(.on) .sl { display: inline; }
+  /* A level or the power button pressed and not reported yet: a ring in the card's color, pulsing. */
+  .seg.pending, .round.pending { color: var(--hc-color); box-shadow: inset 0 0 0 1.5px var(--hc-color); animation: hc-pulse 1s ease-in-out infinite; }
   .round { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; padding: 0; }
   .round .icon { width: 20px; height: 20px; }
   .toggles { display: flex; flex-wrap: wrap; gap: 6px; }
