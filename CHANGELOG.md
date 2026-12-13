@@ -4,6 +4,7 @@
 
 ### Fixes
 - A Palazzetti stove in `ecomode` (target reached, flame off) shows the standby phase instead of burning (#66).
+- The other Palazzetti statuses read as their phase: `heatup`, `fueling`, `ign_test` and `test_fire` as ignition, `fire_stop`, `clean_fire` and `cleanup` as cooling, `off_timer` as off.
 
 ## 1.15.0 - 2026-12-12
 

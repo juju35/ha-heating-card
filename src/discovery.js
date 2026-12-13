@@ -83,10 +83,10 @@ export const stovePhase = (text) => {
   const t = String(text ?? "").toLowerCase();
   if (!t || t === "unknown" || t === "unavailable") return null;
   if (/alarm|error|fault|erreur|fehler|allarme|block|failure/.test(t)) return "alarm";
-  if (/cool|extinc|refroid|abk[uü]hl|spegn|apagando|shut|stopping|cleaning|nettoy/.test(t)) return "cooling";
-  if (/ignit|allum|z[uü]nd|encend|accens|start|pre.?heat|heating.?up|warm.?up|load|flame.?light|check.?up/.test(t)) return "ignition";
+  if (/cool|extinc|refroid|abk[uü]hl|spegn|apagando|shut|stopping|clean|nettoy|fire.?stop/.test(t)) return "cooling";
+  if (/ignit|allum|z[uü]nd|encend|accens|start|pre.?heat|heating.?up|warm.?up|load|flame.?light|check.?up|heat.?up|fueling|ign.?test|test.?fire/.test(t)) return "ignition";
   // Palazzetti's `ecomode`: target reached, flame off — standby, not the bare `eco` of the burning test below (#66).
-  if (/stand.?by|veille|wait|idle|eco.?mode|bereit|attesa|espera|^off$|^aus$|apagad|spent|eteint|éteint|^0$/.test(t)) return t === "off" || t === "0" || /apagad|spent|eteint|éteint|^aus$/.test(t) ? "off" : "standby";
+  if (/stand.?by|veille|wait|idle|eco.?mode|bereit|attesa|espera|^off$|off.?timer|^aus$|apagad|spent|eteint|éteint|^0$/.test(t)) return /^off/.test(t) || t === "0" || /apagad|spent|eteint|éteint|^aus$/.test(t) ? "off" : "standby";
   if (/burn|flame|work|modul|combust|run|marche|brenn|funcion|lavoro|power|heat|^on$|normal|eco/.test(t)) return "burning";
   return null;
 };

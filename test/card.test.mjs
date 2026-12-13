@@ -551,6 +551,9 @@ test("a stove: found from its integration or name, its phase read in any languag
     assert.equal(hc.stovePhase(text), phase, text);
   // Palazzetti's `ecomode` (target reached, flame off) is standby, not burning (#66).
   for (const text of ["ecomode", "Eco mode", "eco_mode"]) assert.equal(hc.stovePhase(text), "standby", text);
+  // Every Palazzetti status enum value reads as its phase.
+  for (const [text, phase] of [["off", "off"], ["off_timer", "off"], ["test_fire", "ignition"], ["heatup", "ignition"], ["fueling", "ignition"], ["ign_test", "ignition"], ["burning", "burning"], ["burning_mod", "burning"], ["cool_fluid", "cooling"], ["fire_stop", "cooling"], ["clean_fire", "cooling"], ["cleanup", "cooling"], ["cooling", "cooling"], ["chimney_alarm", "alarm"]])
+    assert.equal(hc.stovePhase(text), phase, text);
   // The stove is hidden from discovery: the zones found stay four.
   assert.equal(hc.discoverZones(mockHass()).length, 4);
 });
