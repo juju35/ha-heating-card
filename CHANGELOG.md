@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.1 - 2026-12-13
+
+### Fixes
+- A Palazzetti stove in `ecomode` (target reached, flame off) shows the standby phase instead of burning (#66).
+
 ## 1.15.0 - 2026-12-12
 
 ### Features

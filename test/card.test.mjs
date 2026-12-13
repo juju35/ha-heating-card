@@ -549,6 +549,8 @@ test("a stove: found from its integration or name, its phase read in any languag
   assert.equal(hc.guessVariant("Zigbee radiator valve"), "valve");
   for (const [text, phase] of [["burning", "burning"], ["Accensione", "ignition"], ["Cooling", "cooling"], ["Standby", "standby"], ["off", "off"], ["Alarm: pellet end", "alarm"], ["modulation", "burning"], ["", null], ["unknown", null]])
     assert.equal(hc.stovePhase(text), phase, text);
+  // Palazzetti's `ecomode` (target reached, flame off) is standby, not burning (#66).
+  for (const text of ["ecomode", "Eco mode", "eco_mode"]) assert.equal(hc.stovePhase(text), "standby", text);
   // The stove is hidden from discovery: the zones found stay four.
   assert.equal(hc.discoverZones(mockHass()).length, 4);
 });
