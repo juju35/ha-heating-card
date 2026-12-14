@@ -1,9 +1,14 @@
 # Changelog
 
-## 1.15.2 - 2026-12-14
+## 1.15.3 - 2026-12-14
 
 ### Fixes
 - **A pilot wire module that meters its draw shows it and heats while it draws power, with no configuration** (#69): the power sensor of the radiator's own device (a Nodon SIN-4-FP-21 or a Legrand cable outlet over Zigbee2MQTT or ZHA, a metering relay) is used when none is given, so the zone reads *Heating · Comfort · 1480 W* instead of *Idle*, its radiator glows and the overview counts it among the zones heating. A sensor given with `{ entity, power }` still wins; a device with several power sensors (a multi-channel module) is left as before.
+
+## 1.15.2 - 2026-12-13
+
+### Fixes
+- **Versatile Thermostat over a climate: fan and swing modes read as raw values** (`fixed_middle`, `left`): the thermostat passes its underlying climate's modes through, but its own strings do not translate them. They now read as Home Assistant translates them on the underlying entity (*Fixe milieu*, *Gauche* in French), and a mode translated nowhere is humanized (*Full swing*) instead of shown raw.
 
 ## 1.15.1 - 2026-12-13
 

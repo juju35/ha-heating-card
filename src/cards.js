@@ -945,6 +945,19 @@ export class HeatingCard extends HTMLElement {
     return ha && ha !== preset ? ha : humanize(preset);
   }
 
+  // A fan or swing mode as Home Assistant translates it. A Versatile Thermostat over a climate passes its underlying
+  // entity's modes through but its own strings do not translate them, so the underlying entity's translation comes next.
+  // Home Assistant answers an untranslated value with the value itself: that reads as no translation.
+  _attrLabel(id, key, value) {
+    const fmt = (st) => {
+      const t = st && this._hass.formatEntityAttributeValue?.(st, key, value);
+      return t && t !== String(value) ? t : null;
+    };
+    const st = this._st(id);
+    const under = st?.attributes?.vtherm_over_climate?.underlying_entities?.[0];
+    return fmt(st) || fmt(this._st(under)) || humanize(value);
+  }
+
   _modeLabel(id, mode) {
     if (STRINGS.en[`mode_${mode}`]) return this._t(`mode_${mode}`);
     const st = this._st(id);
@@ -1311,7 +1324,7 @@ export class HeatingCard extends HTMLElement {
       // An Agua IOT stove's fan modes are its power levels, shown as buttons already.
       const levels = key === "fan_mode" && stove?.power?.id && AGUA_IOT.test(this._hass.entities?.[z.id]?.platform || "") ? this._powerLevels(stove.power) : null;
       if (levels && levels.length === options.length && levels.every((l, i) => l === String(options[i]))) return "";
-      const text = (o) => this._hass.formatEntityAttributeValue?.(this._st(z.id), key, o) || humanize(o);
+      const text = (o) => this._attrLabel(z.id, key, o);
       return field(this._t(key), `data-action="attr" data-service="${service}" data-attr="${key}"`, options, a[key], text);
     };
     const items = [

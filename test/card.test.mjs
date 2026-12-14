@@ -1237,3 +1237,39 @@ test("timed preset running: its time left in the status, the timer lit, Stop now
   const mini = card({ entity: "climate.salon_thermostat" }, vtherm(), hc.HeatingMiniCard);
   assert.match(html(mini), /class="mcontrols">.*data-action="timer"/s);
 });
+
+test("a Versatile Thermostat's fan and swing modes read as its underlying climate translates them", () => {
+  const hass = mockHass();
+  const fr = { swing_mode: { fixed_middle: "Fixe milieu" }, swing_horizontal_mode: { left: "Gauche" }, fan_mode: { low: "Faible" } };
+  hass.states["climate.vt_chambre"] = {
+    entity_id: "climate.vt_chambre",
+    state: "heat",
+    attributes: {
+      friendly_name: "Chambre",
+      hvac_modes: ["off", "heat", "cool"],
+      temperature: 18,
+      current_temperature: 19,
+      supported_features: 1 + 8 + 32 + 512,
+      fan_modes: ["low", "medium low"],
+      fan_mode: "low",
+      swing_modes: ["fixed_middle", "full_swing"],
+      swing_mode: "fixed_middle",
+      swing_horizontal_modes: ["left", "center"],
+      swing_horizontal_mode: "left",
+      vtherm_over_climate: { underlying_entities: ["climate.pac_chambre"] },
+    },
+  };
+  hass.states["climate.pac_chambre"] = { entity_id: "climate.pac_chambre", state: "heat", attributes: {} };
+  hass.entities = { ...hass.entities, "climate.vt_chambre": { entity_id: "climate.vt_chambre", platform: "versatile_thermostat" } };
+  // As Home Assistant does: the thermostat's own strings translate the standard fan modes only, and an untranslated
+  // value comes back as itself.
+  hass.formatEntityAttributeValue = (st, attr, v) =>
+    (st.entity_id === "climate.pac_chambre" ? fr[attr]?.[v] : attr === "fan_mode" ? fr.fan_mode[v] : undefined) ?? v;
+  const h = html(card({ entity: "climate.vt_chambre" }, hass));
+  assert.match(h, /<option value="fixed_middle" selected>Fixe milieu<\/option>/);
+  assert.match(h, /<option value="left" selected>Gauche<\/option>/);
+  assert.match(h, /<option value="low" selected>Faible<\/option>/);
+  // Translated nowhere: humanized rather than raw.
+  assert.match(h, /<option value="full_swing">Full swing<\/option>/);
+  assert.match(h, /<option value="medium low">Medium low<\/option>/);
+});
