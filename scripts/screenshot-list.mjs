@@ -33,6 +33,8 @@ export const shots = [
   // The overview of the zones, and one zone as a mini card.
   ...twins("mini-card", { type: "heating-mini-card", width: 380, config: {} }),
   ...twins("mini-card-thermostat", { type: "heating-mini-card", width: 380, config: { entity: "climate.salon_thermostat" } }),
+  // The bathroom's towel radiator with its energy today and its cost.
+  ...twins("mini-card-energy", { type: "heating-mini-card", width: 380, config: { ...BATHROOM, price: 0.2516 } }),
   ...twins("mini-card-zoom", { type: "heating-mini-card", width: 460, config: { collapsed: ["pilot_wire", "schedule"] }, clicks: ['[data-action="zone"][data-zone="1"]'] }),
   // Narrow cards: the full card at 6 columns of a 320 px Sections view, the mini card at 6 columns of a phone's.
   ...twins("card-narrow", { type: "heating-card", width: 238, config: { collapsed: ["pilot_wire", "schedule"] } }),
@@ -43,6 +45,10 @@ export const shots = [
   ...twins("overview-card-confirm", { type: "heating-overview-card", width: 460, config: {}, clicks: ['[data-action="order"][data-value="frost"]'] }),
   // Compact tiles, without the quick actions, coldest zone first.
   ...twins("overview-card-compact", { type: "heating-overview-card", width: 380, config: { compact: true, show_actions: false, sort: "temperature" } }),
+  // The pilot wire radiators' energy today and its cost: the home's in the summary, each zone's on its tile.
+  ...twins("overview-card-energy", { type: "heating-overview-card", width: 460, config: { price: 0.2516 } }),
+  // The narrow full card's pilot wire section: the radiator's power and its energy today, without "today".
+  ...twins("card-narrow-energy", { type: "heating-card", width: 238, config: {} }),
   // The overview at 6 columns of a narrow Sections view.
   ...twins("overview-card-narrow", { type: "heating-overview-card", width: 238, config: {} }),
 ];

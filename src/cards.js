@@ -1,10 +1,10 @@
 // ── Cards ──────────────────────────────────────────────────────────────────────────────────────────────────────
-import { esc, fmtNum, humanize, intlLocale, lang, numOf, t, unavailable } from "./core.js";
+import { esc, fmtNum, humanize, intlLocale, kwhOf, lang, numOf, priceOf, t, unavailable } from "./core.js";
 import { svgIcon } from "./icons.js";
 import { BOOST, HEAT, IDLE, MODE_COLORS, MODE_ICONS, PILOT_COLORS } from "./colors.js";
 import { COMFORT_TAGS, PILOT_ICONS, PILOT_ORDER, pilotMode, presetIcon, presetKey } from "./presets-pilot-wire.js";
-import { BATTERY_LOW, CLIMATE_FAN_MODE, LEVEL_WAIT, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
-import { AGUA_IOT, BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, isFanOnly, nameOf, pilotPowerOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
+import { BATTERY_LOW, CLIMATE_FAN_MODE, ENERGY_TTL, LEVEL_WAIT, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
+import { AGUA_IOT, BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, isFanOnly, nameOf, pilotEnergyOf, pilotPowerOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
 import { SCHEDULES, fetchWeek, isScheduler, schedulerWeek, weekNow } from "./schedules.js";
 import { art, variantOf } from "./illustrations.js";
 import { BANNER_DEVICES, BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme } from "./illustrated-header.js";
@@ -240,6 +240,8 @@ export class HeatingCard extends HTMLElement {
     this._tick = setInterval(() => {
       const folded = this._setZoom && !this._zoomed; // a mini card in its compact view draws no schedule
       if (!folded && this._config?.show_schedule !== false && this._zonesNow?.some((z) => z.schedule)) this._refresh();
+      // The radiators' energy today is fetched again once stale: the answer redraws the card when it changed.
+      for (const sensor of this._eToday?.keys() || []) this._energyFetch(sensor);
     }, 60000);
   }
 
@@ -460,12 +462,15 @@ export class HeatingCard extends HTMLElement {
       const found = pilotPowerOf(hass, p);
       if (found && found !== ent.power) pilot_power[p] = found;
     }
-    return { ...z, index, id, ent, ownTemp, watch, pilots, pilot_power, switches, name, missing, schedule: z.schedule && hass.states[z.schedule] ? z.schedule : null };
+    // Its energy meter likewise (`energy`, else its device's), for its energy today.
+    const pilot_energy = { ...(z.pilot_energy || {}) };
+    for (const p of pilots) pilot_energy[p] ||= pilotEnergyOf(hass, p);
+    return { ...z, index, id, ent, ownTemp, watch, pilots, pilot_power, pilot_energy, switches, name, missing, schedule: z.schedule && hass.states[z.schedule] ? z.schedule : null };
   }
 
   // Every entity the card shows, for the render signature.
   _ids(zones) {
-    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.switches, z.schedule, ...(z.schedulers || [])]).filter(Boolean);
+    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || [])]).filter(Boolean);
   }
 
   // ── Render loop: only when something shown changed (Home Assistant replaces a state object when it changes) ──
@@ -892,6 +897,78 @@ export class HeatingCard extends HTMLElement {
     if (unavailable(st)) return null;
     if (id.startsWith("switch.")) return st.state === "on" ? pilotMode(z.switch_on) || "comfort" : pilotMode(z.switch_off) || "off";
     return pilotMode(st.state);
+  }
+
+  // Today's energy of a radiator's meter (kWh), or null until it is known (or without long-term statistics): the
+  // recorder's change since midnight (statistic_during_period over the calendar day, its hourly statistics and the
+  // 5-minute ones of the hour going on, so up to the last 5-minute statistic compiled), plus what the meter counted
+  // since that statistic (its state now less the one the statistic ended on), so that it follows the meter live.
+  // Fetched again every 5 minutes (ENERGY_TTL) and after midnight, cached per sensor.
+  _energyToday(sensor) {
+    if (!sensor) return null;
+    const hit = this._energyFetch(sensor);
+    if (hit?.kwh == null) return null;
+    const now = kwhOf(this._st(sensor));
+    return hit.kwh + (now != null && hit.base != null && now > hit.base ? now - hit.base : 0);
+  }
+
+  // The cached statistics of a meter for today ({ day, at, kwh, base }), fetched when missing or stale.
+  _energyFetch(sensor) {
+    const h = this._hass;
+    if (typeof h?.callWS !== "function") return null;
+    const cache = (this._eToday ||= new Map());
+    const day = new Date().toDateString();
+    const hit = cache.get(sensor);
+    if (hit && hit.day === day && (hit.pending || Date.now() - hit.at < ENERGY_TTL)) return hit;
+    const kept = hit?.day === day ? hit : { kwh: null, base: null };
+    const entry = { ...kept, day, at: Date.now(), pending: true };
+    cache.set(sensor, entry);
+    const units = { energy: "kWh" };
+    const since = new Date(Date.now() - 3600000).toISOString();
+    const ask = (msg) => Promise.resolve().then(() => h.callWS(msg));
+    Promise.all([
+      ask({ type: "recorder/statistic_during_period", statistic_id: sensor, calendar: { period: "day" }, types: ["change"], units }),
+      // The meter's state at the end of its last 5-minute statistic, the base of what it counted since.
+      ask({ type: "recorder/statistics_during_period", start_time: since, statistic_ids: [sensor], period: "5minute", types: ["state"], units }).catch(() => null),
+    ])
+      .then(([r, last]) => {
+        const kwh = Number.isFinite(r?.change) ? r.change : null;
+        const base = Number(last?.[sensor]?.at(-1)?.state);
+        const next = { day, at: Date.now(), kwh, base: Number.isFinite(base) ? base : null };
+        cache.set(sensor, next);
+        if (next.kwh !== kept.kwh || next.base !== kept.base) this._refresh();
+      })
+      .catch(() => cache.set(sensor, { day, at: Date.now(), kwh: null, base: null }));
+    return entry;
+  }
+
+  // The sum of today's energy of a zone's radiators, or null when none is known.
+  _zoneEnergy(z) {
+    const v = z.pilots.map((p) => this._energyToday(z.pilot_energy?.[p])).filter((x) => x != null);
+    return v.length ? v.reduce((a, b) => a + b, 0) : null;
+  }
+
+  _kwh(v) {
+    return `${fmtNum(this._locale(), v, v < 10 ? 1 : 0)} kWh`;
+  }
+
+  // The cost of `kwh` at `price` (a number per kWh, a decimal comma accepted), in Home Assistant's currency; "" without
+  // a price.
+  _cost(kwh) {
+    const p = priceOf(this._config.price);
+    if (p == null) return "";
+    const currency = this._hass.config?.currency || "EUR";
+    try {
+      return new Intl.NumberFormat(this._locale(), { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(kwh * p);
+    } catch {
+      return `${(kwh * p).toFixed(2)} ${currency}`;
+    }
+  }
+
+  // "Today 5.2 kWh · €1.30": a zone's (or the home's) energy today, with its cost when `price` is set.
+  _energyText(kwh) {
+    const cost = this._cost(kwh);
+    return `${this._kwh(kwh)}${cost ? ` · ${cost}` : ""}`;
   }
 
   // The power drawn by a radiator's relay (its `power` sensor), formatted, or "" without one.
@@ -1399,7 +1476,10 @@ export class HeatingCard extends HTMLElement {
               : this._segments("pilot", opts, mode, (o) => this._t(`p_${o}`), (o) => PILOT_ICONS[o], ` data-entity="${esc(id)}" data-zone="${z.index}"`, (o) => PILOT_COLORS[o]);
             const watts = this._pilotPower(z, id);
             const draw = watts ? `<span class="pw-power${this._pilotHeats(z, id, mode) && mode && mode !== "off" ? " on" : ""}" data-entity="${esc(z.pilot_power[id])}">${svgIcon("flash")}${esc(watts)}</span>` : "";
-            return `<div class="pilot"><div class="pilot-name" style="--pc:${mode ? PILOT_COLORS[mode] : IDLE}">${svgIcon(mode ? PILOT_ICONS[mode] : "radiator")}<span>${esc(name)}</span>${draw}</div>${segs || `<div class="muted">${esc(mode ? this._t(`p_${mode}`) : this._fmtState(id))}</div>`}</div>`;
+            // Its energy today, beside its power: "1.2 kWh today", "1.2 kWh" alone on a narrow card.
+            const kwh = this._energyToday(z.pilot_energy?.[id]);
+            const nrg = kwh != null ? `<span class="pw-power pw-energy" title="${esc(`${this._t("ov_energy")} · ${this._kwh(kwh)}`)}" data-entity="${esc(z.pilot_energy[id])}">${svgIcon("energy")}<span class="el">${esc(this._t("energy_today_v", { v: this._kwh(kwh) }))}</span><span class="es">${esc(this._kwh(kwh))}</span></span>` : "";
+            return `<div class="pilot"><div class="pilot-name" style="--pc:${mode ? PILOT_COLORS[mode] : IDLE}">${svgIcon(mode ? PILOT_ICONS[mode] : "radiator")}<span>${esc(name)}</span>${draw}${nrg}</div>${segs || `<div class="muted">${esc(mode ? this._t(`p_${mode}`) : this._fmtState(id))}</div>`}</div>`;
           })
           .join("");
     return `<div class="section">${this._sectionTitle("pilot_wire", "pilot", this._t("pilot_wire"))}${body}</div>`;
@@ -1954,6 +2034,9 @@ export class HeatingMiniCard extends HeatingCard {
       lines.push(`<div class="line">${svgIcon("thermometer")}<span><b>${esc(this._temp(m.cur))}</b>${esc(target)}</span></div>`);
     } else lines.push(`<div class="line">${svgIcon(m.pilot ? PILOT_ICONS[m.pilot] : "radiator")}<span><b>${esc(m.status)}</b></span></div>`);
     if (m.presetText) lines.push(this._line(presetIcon(m.preset || (m.manual ? "manual" : "")), m.presetText));
+    // The pilot wire radiators' energy today, and its cost with `price`.
+    const kwh = c.show_sensors ? this._zoneEnergy(z) : null;
+    if (kwh != null) lines.push(this._line("energy", `${this._t("energy_today")} ${this._energyText(kwh)}`));
     if (c.show_sensors && m.valve != null) lines.push(this._line("valve", `${this._t("valve")} ${fmtNum(this._locale(), m.valve, 0)} %`));
     // A stove: its power level and the pellets left on one line (its phase is the pill, a low stock an alert chip).
     const sv = m.online ? m.stove : null;

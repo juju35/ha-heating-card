@@ -57,6 +57,7 @@ The cards work on top of the integrations you already use: any `climate` entity 
 - **Underfloor heating** (the water loop glowing in the floor, heat rising from it, the floor temperature as a chip) and **towel rails** (a ladder of bars and a towel, the time left of a *Boost*)
 - **Illustrated header** (full, mini and overview cards, 90 px): a temperature scene on the right, with a thermometer, the room temperature → target and the zone's own device drawn big (wall thermostat, radiator, radiator valve, stove, underfloor heating, towel rail or boiler), over a 10 px ground strip edge to edge. *Heating* is orange (the device glows, heat rises, the mercury breathes), *Eco* green with a swaying leaf, *Frost protection* blue with drifting snowflakes, *Off* grey. Night colors with a dark Home Assistant theme, forced with `illustration_theme`; `illustration: false` keeps the classic header
 - The header icon says the status (heating in the heat or boost color, eco green, frost protection blue, idle or off grey, an open window or low battery amber, unavailable red), with the integration's logo (Netatmo, tado°, Heatzy, ZHA) in a badge; the subtitle counts the zones heating, or gives the zone's state and preset
+- **Energy today** of the pilot wire radiators metered by their module (a Nodon SIN-4-FP-21, a Legrand cable outlet, a metering relay…): *1.2 kWh today* next to each radiator's power, the zone's total on the mini card and on its overview tile, the whole home's in the overview summary, with its cost at `price` (a fixed price per kWh, in Home Assistant's currency)
 - Mini card: the overview of the zones, one row each, a click unfolding the full card on that zone; on one zone, the compact thermostat with − / + and power. Detail button at the top right; a click anywhere outside the card brings the compact view back
 - **Overview card**: the heating of the whole home at a glance, **floor by floor** (one tile per zone: the zone's own device drawn small — wall thermostat, radiator or radiator valve, as on the climate-air overview —, state, room temperature and target, preset, pilot wire radiators, schedule, alerts), a **summary** (zones heating, average room temperature from the coldest to the warmest zone, average target, open windows, low batteries, devices offline, pilot wire radiators per order) and **quick actions** for every zone (*Comfort*, *Eco*, *Frost protection*, *Away*, *Off*) confirmed at the top of the card; a tap on a zone unfolds the full card on it. Tiles keep a neutral background: each one has a status dot in its corner (the zone's color while it heats or is on, amber on an alert, grey at rest) and a colored state line, the device of a zone that heats heats as on the full card and heat rises over it; filters by area, floor and entity, sorts, compact tiles
 - Collapsible sections (the schedule folded by default), folded back on a click elsewhere
@@ -192,6 +193,7 @@ zones:
     pilot_wire: switch.hallway_radiator_relay
     switch_on: eco
     switch_off: comfort
+price: 0.2516
 show_title: true
 show_subtitle: true
 show_controls: true
@@ -234,6 +236,7 @@ show_actions: true
 show_alerts: true
 show_pilot_wire: true
 show_schedule: true
+price: 0.2516
 actions:
   - comfort
   - eco
@@ -260,10 +263,11 @@ language: en
 | `timed_preset_presets` | All | All | YAML only. The presets offered by the timer, e.g. `[boost, comfort]`. Default: the thermostat's presets |
 | `show_options` | All | `true` | The *Options* section (the thermostat's other switches: child lock, window detection…); `false` hides it and keeps the other controls |
 | `exclude` | All | — | Full and mini cards: option toggles left out of *Options* (switch entity ids), e.g. `[switch.living_room_child_lock]`. On the overview, it also leaves out zones and radiators (see [Overview options](#overview-options)) |
-| `show_sensors` | All | `true` | Valve, battery, humidity, outdoor temperature and power chips (the overview's full card) |
+| `show_sensors` | All | `true` | Valve, battery, humidity, outdoor temperature and power chips (the overview's full card); on the mini card on one zone, the *Today … kWh* line of its pilot wire radiators |
 | `show_alerts` | All | `true` | *Window open* and *Low battery* alerts (and *Device offline* on the overview) |
-| `show_pilot_wire` | All | `true` | Pilot wire section; on the overview, the pilot wire orders of the summary and of the tiles |
+| `show_pilot_wire` | All | `true` | Pilot wire section; on the overview, the pilot wire orders and energy today of the summary and of the tiles |
 | `show_schedule` | All | `true` | Weekly schedule section; on the overview, the schedule state of the tiles |
+| `price` | All | — | The price of a kWh, for the cost of the pilot wire radiators' energy today, in Home Assistant's currency (a decimal comma is fine: `"0,2516"`); without it, the energy shows alone. Both: on the mini card, the overview and the full card they unfold into |
 | `power_threshold` | All | `5` | YAML only. Power (W) above which a pilot wire radiator with a `power` sensor counts as heating |
 | `collapsed` | All | `[schedule]` | Sections folded at first: `stove`, `boiler`, `pilot_wire`, `schedule` (the mini card and the overview once unfolded) |
 | `illustration` | All | `true` | `false` keeps the classic header (round icon, title and status pill) instead of the illustrated one, the device then drawn next to the temperatures. Any other value is the zone's illustration (see [Zone options](#zone-options)) |
@@ -298,7 +302,7 @@ The `zones` option works on the overview too: its zones are then the ones shown,
 |---|---|---|
 | `name` | Area or device name | Zone name (tab and row) |
 | `entity` | — | The thermostat (`climate`) |
-| `pilot_wire` | — | Pilot wire radiators: one entity or a list (`select` or `switch`). An entry may also be `{ entity, power }`, with the power sensor of the radiator's relay (YAML only, see below); without one, the power sensor of the radiator's own device is used |
+| `pilot_wire` | — | Pilot wire radiators: one entity or a list (`select` or `switch`). An entry may also be `{ entity, power, energy }`, with the power and energy sensors of the radiator's relay (YAML only, see below); without them, those of the radiator's own device are used |
 | `temperature` / `humidity` | The thermostat's, or the area's sensors (automatic zones) | Room temperature and humidity sensors. Set by hand, they are read before the thermostat's own room temperature and humidity (while they have a value), the thermostat still setting the target and modes — for a towel rail or a valve that reads a few degrees off. A zone with these sensors only (no `entity` nor `pilot_wire`) reads *Sensors only*: a thermometer for its icon and no device drawn (the header's thermometer alone), never heating, in the neutral color, its humidity chip on the mini card too, *Device offline* only when all its sensors are unavailable |
 | `schedule` | The area's schedule helper, else a Scheduler component schedule acting on the zone's thermostat or radiators (automatic zones) | A `schedule` helper, or a Scheduler component switch (`switch.schedule_*`), drawn as the zone's week |
 | `window` | The device's open-window sensor | `binary_sensor` raising the *Window open* alert |
@@ -308,7 +312,7 @@ The `zones` option works on the overview too: its zones are then the ones shown,
 | `switch_on` / `switch_off` | `comfort` / `off` | The orders a `switch` relay sends when on and off: `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost`, `off` (e.g. `eco` / `comfort` for a relay with a diode) |
 | `entities` | Auto | Override the sensors found on the thermostat's device: `indoor_temp`, `outdoor_temp`, `humidity`, `power`, `valve`, `window`, `battery`. `battery` also takes a list (or a binary sensor, on = low) and `connectivity` a sensor or a list (off = offline): the zone's devices to watch, instead of those found (YAML only) |
 
-A pilot wire module that meters its draw (a Nodon SIN-4-FP-21 or a Legrand cable outlet over Zigbee2MQTT or ZHA, a metering relay) needs nothing more: the power sensor of the radiator's own device is used (its only one in W or kW, or the one named as its real-time power; none when the device has several, a multi-channel module). A radiator switched by a relay of another device (a Shelly relay, say), or to use another sensor, can take its power sensor:
+A pilot wire module that meters its draw (a Nodon SIN-4-FP-21 or a Legrand cable outlet over Zigbee2MQTT or ZHA, a metering relay) needs nothing more: the power sensor of the radiator's own device is used (its only one in W or kW, or the one named as its real-time power; none when the device has several, a multi-channel module). Its energy meter likewise (its only cumulative energy sensor in Wh, kWh or MWh, else the one named `…_energy`, `…_energie` or `…_summation_delivered`). A radiator switched by a relay of another device (a Shelly relay, say), or to use other sensors, can take its power and energy sensors:
 
 ```yaml
 zones:
@@ -316,11 +320,14 @@ zones:
     pilot_wire:
       - entity: switch.bathroom_radiator
         power: sensor.bathroom_radiator_power
+        energy: sensor.bathroom_radiator_energy
     switch_on: comfort
     switch_off: "off"
 ```
 
 The draw shows as *… W* next to the radiator's name in the *Pilot wire* section (a tap opens the sensor), in the tooltip of the overview tile, and in the status of a zone made of radiators only. The radiator glows while it draws more than `power_threshold` (5 W by default) rather than whenever its order is comfort, so a radiator whose own thermostat has cut the element stays dark. A zone made of radiators only counts as heating while one of them draws more than `power_threshold`, whatever its order: its status reads *Heating · Comfort · 522 W*, the overview counts it among the zones heating and its tile and header glow. In a zone with a thermostat **and** pilot wire radiators, the zone also counts as heating while one of its radiators draws more than `power_threshold`, even when the thermostat is idle: its status reads *Heating · Radiator* (the thermostat's own state stays in the subtitle), the overview counts it among the zones heating and its tile and header glow. A radiator without a power sensor (given or found on its device) never makes such a zone heat. `entities.power` remains the thermostat's power chip.
+
+With an energy meter, the radiator's energy since midnight shows as *1.2 kWh today* next to its power in the *Pilot wire* section (*1.2 kWh* alone on a card narrower than 300 px, a tap opens the meter); a zone's total (the sum of its radiators) as *Today 2.1 kWh* on the mini card on that zone (with `show_sensors`) and on its overview tile; the whole home's as *Today 5.2 kWh* in the overview summary. With `price` set, the cost follows: *Today 5.2 kWh · €1.30*.
 
 ## Screenshots
 
@@ -495,6 +502,12 @@ A click on a row unfolds the full card on that zone (here the bedroom).
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/mini-card-zoom.png" alt="mini card unfolded" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/mini-card-zoom-dark.png" alt="mini card unfolded, dark theme" width="400"> |
 
+The bathroom's towel radiator with its energy today and its cost (`price: 0.2516`).
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/mini-card-energy.png" alt="mini card with the energy today" width="380"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/mini-card-energy-dark.png" alt="mini card with the energy today, dark theme" width="380"> |
+
 ### Heating Overview Card
 
 The whole home floor by floor: the summary (one zone of four heating, average room temperature from the office, the coldest, to the bathroom, the warmest, average target), the open window and the pilot wire radiators per order, the quick actions and one tile per zone (the living room's pilot wire radiator and schedule on its tile).
@@ -515,6 +528,12 @@ Compact tiles without the quick actions, coldest zone first (`compact: true`, `s
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/overview-card-compact.png" alt="compact overview" width="380"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/overview-card-compact-dark.png" alt="compact overview, dark theme" width="380"> |
 
+The pilot wire radiators' energy today with its cost (`price: 0.2516`): the whole home's in the summary, each zone's on its tile.
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/overview-card-energy.png" alt="overview with the energy today" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/overview-card-energy-dark.png" alt="overview with the energy today, dark theme" width="400"> |
+
 A tap on a zone unfolds the full card on it, as on the mini card (see [above](#heating-mini-card)).
 
 ### Narrow cards
@@ -530,6 +549,12 @@ The overview at 6 columns of a narrow Sections view (238 px): the summary keeps 
 | Light | Dark |
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/overview-card-narrow.png" alt="narrow overview" width="240"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/overview-card-narrow-dark.png" alt="narrow overview, dark theme" width="240"> |
+
+The *Pilot wire* section of the narrow full card: the radiator's power and its energy today, without *today*.
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/card-narrow-energy.png" alt="narrow card with the energy today" width="240"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/card-narrow-energy-dark.png" alt="narrow card with the energy today, dark theme" width="240"> |
 
 ## How it works
 
@@ -556,6 +581,8 @@ A thermostat is drawn as a **boiler** when its integration, device or name says 
 ### Pilot wire
 
 A `select` is a pilot wire radiator when at least three of its options are pilot wire orders. A button calls `select.select_option` with the select's own spelling of the order. A `switch` relay offers the two orders of `switch_on` and `switch_off` and calls `switch.turn_on` / `turn_off`.
+
+A radiator's energy today comes from the recorder's long-term statistics of its meter (so a meter with a `state_class`, `total` or `total_increasing`): `recorder/statistic_during_period` over the calendar day (`calendar: { period: day }`, the change in kWh), which adds up the hourly statistics since midnight and the 5-minute ones of the hour going on, so it stops at the last 5-minute statistic compiled. What the meter counted since then (its state now less its state at the end of that statistic, from `recorder/statistics_during_period`) is added, so the value follows the meter live. Both are fetched again every 5 minutes, and after midnight. A meter without statistics (a new one, or one the recorder leaves out) shows nothing.
 
 ### Overview
 

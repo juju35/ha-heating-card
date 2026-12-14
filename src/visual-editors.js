@@ -36,6 +36,9 @@ export const bannerFields = (tr) => ({
     { name: "illustration_theme", selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: tr(`theme_${v}`) })) } } },
   ],
 });
+// The price of a kWh (`price`), for the cost of the pilot wire radiators' energy today: a number field, or a text field
+// for a price typed in YAML with a decimal comma ("0,2516").
+export const priceField = (config) => ({ name: "price", selector: typeof config?.price === "string" ? { text: {} } : { number: { min: 0, step: "any", mode: "box" } } });
 export const bannerData = (config) => ({ banner: config.illustration !== false, illustration_theme: config.illustration_theme || "auto" });
 // Writes the form's banner fields into `out` as YAML options (defaults left out) and takes them out of `value`.
 export const bannerChanged = (value, out) => {
@@ -106,6 +109,7 @@ export class HeatingCardEditor extends HTMLElement {
         schema: zoneSchema,
       })),
       { type: "grid", name: "", schema: toggles },
+      priceField(this._config),
       bannerFields(tr),
       collapsedField(tr),
       languageField(tr),
@@ -120,7 +124,7 @@ export class HeatingCardEditor extends HTMLElement {
     Object.assign(data, bannerData(this._config));
     delete data.zones;
     [...zones, {}].forEach((z, i) => {
-      const { pilot_power, ...rest } = z;
+      const { pilot_power, pilot_energy, ...rest } = z;
       data[`zone_${i}`] = { illustration: "auto", ...rest };
     });
     return data;
@@ -156,9 +160,10 @@ export class HeatingCardEditor extends HTMLElement {
       const z = Object.fromEntries(Object.entries(value[k] || {}).filter(([kk, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length) && !(kk === "illustration" && v === "auto")));
       delete value[k];
       delete z.pilot_power;
-      // The power sensors of the radiators (YAML only) stay with their radiator: `{ entity, power }`.
-      const power = before[Number(k.slice(5))]?.pilot_power || {};
-      if (z.pilot_wire) z.pilot_wire = z.pilot_wire.map((p) => (power[p] ? { entity: p, power: power[p] } : p));
+      delete z.pilot_energy;
+      // The power and energy sensors of the radiators (YAML only) stay with their radiator: `{ entity, power, energy }`.
+      const { pilot_power: power = {}, pilot_energy: energy = {} } = before[Number(k.slice(5))] || {};
+      if (z.pilot_wire) z.pilot_wire = z.pilot_wire.map((p) => (power[p] || energy[p] ? { entity: p, ...(power[p] ? { power: power[p] } : {}), ...(energy[p] ? { energy: energy[p] } : {}) } : p));
       if (z.entity || z.pilot_wire?.length || z.temperature) zones.push(z);
     }
     const out = { ...this._config };
@@ -231,6 +236,7 @@ export class HeatingOverviewCardEditor extends HeatingCardEditor {
         { name: "columns", selector: { number: { min: 1, max: 6, mode: "box" } } },
       ),
       grid(...toggles),
+      priceField(this._config),
       bannerFields(tr),
       { name: "actions", selector: { select: { multiple: true, mode: "list", options: OV_ORDERS.map((value) => ({ value, label: tr(`p_${value}`) })) } } },
       collapsedField(tr),

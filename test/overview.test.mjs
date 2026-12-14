@@ -60,7 +60,7 @@ test("the overview shows the whole home floor by floor, with its summary", () =>
   assert.match(h, /\.tile \{[^}]*border-radius: 10px;/);
   assert.match(h, /\.stat \{[^}]*border-radius: 10px;/);
   // The living room's pilot wire radiator and schedule show on its tile.
-  assert.match(h, /title="Living room radiator: Comfort"/);
+  assert.match(h, /title="Living room radiator: Comfort · 1450"/);
   assert.match(h, /Schedule · On until/);
 });
 

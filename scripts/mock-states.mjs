@@ -55,6 +55,9 @@ entity("select.salon_radiateur_fil_pilote", "fp_salon", "comfort", {
   friendly_name: "Living room radiator Pilot wire mode",
   options: ["comfort", "eco", "frost_protection", "off", "comfort_-1", "comfort_-2"],
 }, { translation_key: "pilot_wire_mode" });
+// Its module meters it: power drawn and energy counted, found on its device.
+entity("sensor.salon_radiateur_power", "fp_salon", "1450", { device_class: "power", state_class: "measurement", unit_of_measurement: "W", friendly_name: "Living room radiator Power" });
+entity("sensor.salon_radiateur_energy", "fp_salon", "182.4", { device_class: "energy", state_class: "total_increasing", unit_of_measurement: "kWh", friendly_name: "Living room radiator Energy" });
 entity("schedule.salon_chauffage", null, "on", { friendly_name: "Living room heating", next_event: "2026-11-11T22:00:00Z", editable: true }, { platform: "schedule", area_id: "living_room" });
 
 // Bedroom: radiator valve idle, valve closed, window open, battery.
@@ -155,6 +158,8 @@ entity("climate.bureau_thermostat", "thermo_bureau", "off", {
 // Bathroom: a towel radiator on pilot wire, a temperature and humidity sensor.
 device("fp_sdb", "Towel radiator", "Pilot wire module", "bathroom");
 entity("select.salle_de_bain_seche_serviettes", "fp_sdb", "Eco", { friendly_name: "Towel radiator Mode", options: ["Confort", "Eco", "Hors-gel", "Arrêt"] });
+// Its module counts its energy (in Wh) but reports no power.
+entity("sensor.salle_de_bain_seche_serviettes_energie", "fp_sdb", "96100", { device_class: "energy", state_class: "total_increasing", unit_of_measurement: "Wh", friendly_name: "Towel radiator Energy" });
 device("capteur_sdb", "Bathroom sensor", "Temperature and humidity sensor", "bathroom");
 entity("sensor.salle_de_bain_temperature", "capteur_sdb", "21.6", { device_class: "temperature", unit_of_measurement: "°C", friendly_name: "Bathroom sensor Temperature" });
 entity("sensor.salle_de_bain_humidite", "capteur_sdb", "63", { device_class: "humidity", unit_of_measurement: "%", friendly_name: "Bathroom sensor Humidity" });
@@ -171,6 +176,18 @@ export const weeks = {
     saturday: [slot("08:00", "23:00")],
     sunday: [slot("08:00", "22:00")],
   },
+};
+
+// The radiators' energy today (kWh), as the recorder's statistic_during_period answers it.
+export const energyToday = { "sensor.salon_radiateur_energy": 3.1, "sensor.salle_de_bain_seche_serviettes_energie": 1.2 };
+// The recorder's statistics for the cards' energy today: the change since midnight, and the meter's state at the end of
+// its last 5-minute statistic (its state now, so nothing is added to the change).
+export const statistics = (msg, st = states) => {
+  if (msg.type === "recorder/statistic_during_period") return { change: energyToday[msg.statistic_id] ?? null };
+  const id = msg.statistic_ids[0];
+  const s = st[id];
+  const v = Number(s?.state) / (s?.attributes.unit_of_measurement === "Wh" ? 1000 : 1);
+  return { [id]: s ? [{ start: 0, end: 0, state: v }] : [] };
 };
 
 // Patches of the mock states for the animated states.
@@ -202,6 +219,7 @@ export const mockHass = (overrides = {}, extra = {}) => {
         const id = msg.target.entity_id;
         return { response: { [id]: weeks[id] } };
       }
+      if (msg.type?.startsWith("recorder/")) return statistics(msg, st);
       throw new Error(`unsupported ${msg.type}`);
     },
     ...extra,

@@ -179,6 +179,21 @@ export const pilotPowerOf = (hass, id) =>
     return named.length === 1 ? named[0].entity_id : undefined;
   });
 
+// The energy meter of a pilot wire radiator's own device, as pilotPowerOf: its only cumulative energy sensor (Wh, kWh
+// or MWh, state_class total or total_increasing), else the only one named as its energy (`_energy`, `_energie`,
+// Zigbee's `_summation_delivered`); none when it cannot be told whose it is (a multi-channel module).
+export const ENERGY_UNIT = /^[km]?wh$/i;
+export const pilotEnergyOf = (hass, id) =>
+  memo(hass, `pnrg:${id}`, () => {
+    const list = deviceEntities(hass, deviceOf(hass, id)).filter((e) => {
+      const st = hass.states[e.entity_id];
+      return e.entity_id.startsWith("sensor.") && dc("energy")(st) && ENERGY_UNIT.test(st.attributes.unit_of_measurement || "") && /^total/.test(st.attributes.state_class || "");
+    });
+    if (list.length === 1) return list[0].entity_id;
+    const named = list.filter((e) => /_(energy|energie|summation_delivered)$/.test(e.entity_id));
+    return named.length === 1 ? named[0].entity_id : undefined;
+  });
+
 export const roleOf = (hass, id, role) => memo(hass, `role:${id}:${role}`, () => findRole(hass, deviceEntities(hass, deviceOf(hass, id)), role));
 
 // The integrations whose climate entity is a zone, with the radiator valves and thermostats serving it as devices of
@@ -350,8 +365,8 @@ export const discoverZones = (hass) =>
 // The zones of a card: `zones`, else the top-level `entity` / `pilot_wire` (one zone), else every zone found.
 // A zone given as a bare entity id is a thermostat, or a pilot wire radiator for a select or a switch.
 export const ZONE_KEYS = ["entity", "name", "icon", "illustration", "pilot_wire", "temperature", "humidity", "schedule", "window", "entities", "switch_on", "switch_off", "heating_from"];
-// A pilot wire radiator is an entity id, or `{ entity, power }` with the power sensor of its relay: the ids stay in
-// `pilot_wire`, the sensors go to `pilot_power` (radiator → sensor).
+// A pilot wire radiator is an entity id, or `{ entity, power, energy }` with the power and energy sensors of its relay:
+// the ids stay in `pilot_wire`, the sensors go to `pilot_power` and `pilot_energy` (radiator → sensor).
 export const normZone = (z) => {
   const zone = typeof z === "string" ? { entity: z } : { ...z };
   if (zone.entity && /^(select|switch)\./.test(zone.entity)) {
@@ -359,12 +374,15 @@ export const normZone = (z) => {
     delete zone.entity;
   }
   const power = { ...(zone.pilot_power || {}) };
+  const energy = { ...(zone.pilot_energy || {}) };
   zone.pilot_wire = [].concat(zone.pilot_wire || []).filter(Boolean).map((p) => {
     if (typeof p !== "object") return p;
     if (p.entity && p.power) power[p.entity] = p.power;
+    if (p.entity && p.energy) energy[p.entity] = p.energy;
     return p.entity;
   }).filter(Boolean);
   zone.pilot_power = power;
+  zone.pilot_energy = energy;
   return zone;
 };
 export const zonesOf = (hass, config) => {

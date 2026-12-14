@@ -16,3 +16,5 @@ export const LEVEL_WAIT = 30000;
 export const TEMP_DEBOUNCE = 900;
 // Once sent, a target stays on screen until the entity reports it, or for this long at most (a device that rounds it).
 export const TEMP_SETTLE = 10000;
+// The pilot wire radiators' energy today: fetched again from the recorder's statistics after this long (ms).
+export const ENERGY_TTL = 300000;

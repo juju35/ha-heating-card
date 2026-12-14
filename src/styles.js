@@ -359,6 +359,11 @@ export const FULL_STYLE = `
   .pilot-name .pw-power { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: auto; font-weight: 500; font-size: 12px; color: var(--secondary-text-color); cursor: pointer; white-space: nowrap; }
   .pilot-name .pw-power .icon { width: 14px; height: 14px; }
   .pilot-name .pw-power.on { color: var(--pc); }
+  .pilot-name .pw-power + .pw-energy { margin-inline-start: 6px; }
+  .pilot-name .pw-energy .icon { color: var(--secondary-text-color); }
+  .pilot-name .pw-power, .pilot-name .pw-power span { flex: none; overflow: visible; }
+  .pilot-name .pw-energy .es { display: none; }
+  @container (max-width: 300px) { .pilot-name .pw-energy .el { display: none; } .pilot-name .pw-energy .es { display: inline; } }
   /* Weekly schedule: one row per day, its time slots in the accent color, today highlighted with a "now" line. */
   .week { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-items: center; font-size: 11px; }
   .week .day { color: var(--secondary-text-color); text-transform: capitalize; font-variant-numeric: tabular-nums; }

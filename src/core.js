@@ -52,6 +52,19 @@ export const autoStopped = (a) =>
     a.auto_start_stop_manager?.is_auto_stop_detected === true ||
     a.is_auto_stop_detected === true);
 export const numOf = (st) => (unavailable(st) ? null : Number.isFinite(Number.parseFloat(st.state)) ? Number.parseFloat(st.state) : null);
+// An energy meter's state in kWh (a Wh or MWh meter converted), or null.
+export const kwhOf = (st) => {
+  const v = numOf(st);
+  const u = st?.attributes?.unit_of_measurement || "";
+  return v == null ? null : /^wh$/i.test(u) ? v / 1000 : /^mwh$/i.test(u) ? v * 1000 : v;
+};
+// A price typed by hand: a number, or text with a decimal comma or a currency ("0,2516", "0.25 €"); null without one.
+export const priceOf = (v) => {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const n = Number.parseFloat(v.trim().replace(/\s/g, "").replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+};
 export const fmtNum = (locale, v, digits = 1) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString(locale, { maximumFractionDigits: digits }));
 export const humanize = (v) => {
   const s = String(v ?? "").replace(/_/g, " ").trim();

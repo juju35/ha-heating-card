@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.0 - 2026-12-14
+
+### Features
+- **Energy today of the pilot wire radiators** (#69): a radiator whose module counts its energy (its device's only cumulative energy sensor, else the one named as its energy, or `{ entity, power, energy }` in YAML) shows *1.2 kWh today* next to its power in the *Pilot wire* section (*1.2 kWh* on a narrow card). The mini card on one zone adds a *Today 2.1 kWh* line (with `show_sensors`), the overview the home's total in its summary and each zone's on its tile. The energy is the recorder's change since midnight, plus what the meter counted since its last 5-minute statistic, fetched again every 5 minutes.
+- **`price`**: a fixed price per kWh (a decimal comma is fine), in the visual editor of the three cards, adds today's cost in Home Assistant's currency: *Today 5.2 kWh · €1.30*.
+
 ## 1.15.3 - 2026-12-14
 
 ### Fixes

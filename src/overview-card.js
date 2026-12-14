@@ -256,6 +256,9 @@ export class HeatingOverviewCard extends HeatingMiniCard {
         counts.push(this._count(PILOT_ICONS[mode], this._t(`p_${mode}`), n, "pw", ` style="--pc:${PILOT_COLORS[mode]}" title="${esc(`${this._t("pilot_wire")} · ${this._t(`p_${mode}`)}: ${n}`)}"`));
       }
     }
+    // The pilot wire radiators' energy today in the whole home, and its cost with `price`.
+    const per = c.show_pilot_wire !== false ? models.map((m) => this._zoneEnergy(m.z)).filter((x) => x != null) : [];
+    if (per.length) counts.push(this._count("energy", this._t("energy_today"), this._energyText(per.reduce((a, b) => a + b, 0)), "nrg", ` title="${esc(this._t("ov_energy"))}"`));
     return `<div class="stats">${stats.join("")}</div>${counts.length ? `<div class="counts">${counts.join("")}</div>` : ""}`;
   }
 
@@ -345,6 +348,9 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       });
       more.push(`<span class="tline">${svgIcon("pilot")}<span class="pws">${icons.join("")}</span></span>`);
     }
+    // The zone's radiators' energy today, beside their orders.
+    const kwh = c.show_pilot_wire !== false ? this._zoneEnergy(z) : null;
+    if (kwh != null) more.push(`<span class="tline" title="${esc(`${this._t("ov_energy")} · ${this._kwh(kwh)}`)}">${svgIcon("energy")}<span>${esc(this._kwh(kwh))}</span></span>`);
     if (c.show_schedule !== false && z.schedule) {
       const s = this._scheduleState(z.schedule);
       more.push(`<span class="tline" title="${esc(`${this._t("schedule")} · ${s.text}`)}">${svgIcon("calendar")}<span>${esc(s.text)}</span></span>`);
