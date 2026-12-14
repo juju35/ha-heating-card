@@ -4,7 +4,7 @@ import { svgIcon } from "./icons.js";
 import { BOOST, HEAT, IDLE, MODE_COLORS, MODE_ICONS, PILOT_COLORS } from "./colors.js";
 import { COMFORT_TAGS, PILOT_ICONS, PILOT_ORDER, pilotMode, presetIcon, presetKey } from "./presets-pilot-wire.js";
 import { BATTERY_LOW, CLIMATE_FAN_MODE, LEVEL_WAIT, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
-import { AGUA_IOT, BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, isFanOnly, nameOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
+import { AGUA_IOT, BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, isFanOnly, nameOf, pilotPowerOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
 import { SCHEDULES, fetchWeek, isScheduler, schedulerWeek, weekNow } from "./schedules.js";
 import { art, variantOf } from "./illustrations.js";
 import { BANNER_DEVICES, BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme } from "./illustrated-header.js";
@@ -452,7 +452,15 @@ export class HeatingCard extends HTMLElement {
     const hidden = new Set(listOf(this._config.exclude));
     const switches = id ? deviceEntities(hass, deviceOf(hass, id)).map((e) => e.entity_id).filter((s) => s.startsWith("switch.") && !used.has(s) && !pilots.includes(s) && !hidden.has(s)) : [];
     const name = this._zoneName(z, id, pilots);
-    return { ...z, index, id, ent, ownTemp, watch, pilots, switches, name, missing, schedule: z.schedule && hass.states[z.schedule] ? z.schedule : null };
+    // A radiator's power sensor: the one given, else the one of its own device (a pilot wire module that meters, #69),
+    // so that it reads its draw and heats while it draws power without any configuration.
+    const pilot_power = { ...(z.pilot_power || {}) };
+    for (const p of pilots) {
+      if (pilot_power[p]) continue;
+      const found = pilotPowerOf(hass, p);
+      if (found && found !== ent.power) pilot_power[p] = found;
+    }
+    return { ...z, index, id, ent, ownTemp, watch, pilots, pilot_power, switches, name, missing, schedule: z.schedule && hass.states[z.schedule] ? z.schedule : null };
   }
 
   // Every entity the card shows, for the render signature.

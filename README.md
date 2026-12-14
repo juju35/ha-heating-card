@@ -298,7 +298,7 @@ The `zones` option works on the overview too: its zones are then the ones shown,
 |---|---|---|
 | `name` | Area or device name | Zone name (tab and row) |
 | `entity` | — | The thermostat (`climate`) |
-| `pilot_wire` | — | Pilot wire radiators: one entity or a list (`select` or `switch`). An entry may also be `{ entity, power }`, with the power sensor of the radiator's relay (YAML only, see below) |
+| `pilot_wire` | — | Pilot wire radiators: one entity or a list (`select` or `switch`). An entry may also be `{ entity, power }`, with the power sensor of the radiator's relay (YAML only, see below); without one, the power sensor of the radiator's own device is used |
 | `temperature` / `humidity` | The thermostat's, or the area's sensors (automatic zones) | Room temperature and humidity sensors. Set by hand, they are read before the thermostat's own room temperature and humidity (while they have a value), the thermostat still setting the target and modes — for a towel rail or a valve that reads a few degrees off. A zone with these sensors only (no `entity` nor `pilot_wire`) reads *Sensors only*: a thermometer for its icon and no device drawn (the header's thermometer alone), never heating, in the neutral color, its humidity chip on the mini card too, *Device offline* only when all its sensors are unavailable |
 | `schedule` | The area's schedule helper, else a Scheduler component schedule acting on the zone's thermostat or radiators (automatic zones) | A `schedule` helper, or a Scheduler component switch (`switch.schedule_*`), drawn as the zone's week |
 | `window` | The device's open-window sensor | `binary_sensor` raising the *Window open* alert |
@@ -308,7 +308,7 @@ The `zones` option works on the overview too: its zones are then the ones shown,
 | `switch_on` / `switch_off` | `comfort` / `off` | The orders a `switch` relay sends when on and off: `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost`, `off` (e.g. `eco` / `comfort` for a relay with a diode) |
 | `entities` | Auto | Override the sensors found on the thermostat's device: `indoor_temp`, `outdoor_temp`, `humidity`, `power`, `valve`, `window`, `battery`. `battery` also takes a list (or a binary sensor, on = low) and `connectivity` a sensor or a list (off = offline): the zone's devices to watch, instead of those found (YAML only) |
 
-A pilot wire radiator switched by a relay with power metering (a Shelly relay, say) can take its power sensor:
+A pilot wire module that meters its draw (a Nodon SIN-4-FP-21 or a Legrand cable outlet over Zigbee2MQTT or ZHA, a metering relay) needs nothing more: the power sensor of the radiator's own device is used (its only one in W or kW, or the one named as its real-time power; none when the device has several, a multi-channel module). A radiator switched by a relay of another device (a Shelly relay, say), or to use another sensor, can take its power sensor:
 
 ```yaml
 zones:
@@ -320,7 +320,7 @@ zones:
     switch_off: "off"
 ```
 
-The draw shows as *… W* next to the radiator's name in the *Pilot wire* section (a tap opens the sensor), in the tooltip of the overview tile, and in the status of a zone made of radiators only. The radiator glows while it draws more than `power_threshold` (5 W by default) rather than whenever its order is comfort, so a radiator whose own thermostat has cut the element stays dark. A zone made of radiators only counts as heating while one of them draws more than `power_threshold`, whatever its order: its status reads *Heating · Comfort · 522 W*, the overview counts it among the zones heating and its tile and header glow. In a zone with a thermostat **and** pilot wire radiators, the zone also counts as heating while one of its radiators draws more than `power_threshold`, even when the thermostat is idle: its status reads *Heating · Radiator* (the thermostat's own state stays in the subtitle), the overview counts it among the zones heating and its tile and header glow. A radiator without a `power` sensor never makes such a zone heat. `entities.power` remains the thermostat's power chip.
+The draw shows as *… W* next to the radiator's name in the *Pilot wire* section (a tap opens the sensor), in the tooltip of the overview tile, and in the status of a zone made of radiators only. The radiator glows while it draws more than `power_threshold` (5 W by default) rather than whenever its order is comfort, so a radiator whose own thermostat has cut the element stays dark. A zone made of radiators only counts as heating while one of them draws more than `power_threshold`, whatever its order: its status reads *Heating · Comfort · 522 W*, the overview counts it among the zones heating and its tile and header glow. In a zone with a thermostat **and** pilot wire radiators, the zone also counts as heating while one of its radiators draws more than `power_threshold`, even when the thermostat is idle: its status reads *Heating · Radiator* (the thermostat's own state stays in the subtitle), the overview counts it among the zones heating and its tile and header glow. A radiator without a power sensor (given or found on its device) never makes such a zone heat. `entities.power` remains the thermostat's power chip.
 
 ## Screenshots
 

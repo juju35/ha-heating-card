@@ -925,6 +925,42 @@ test("a zone with a thermostat heats while one of its pilot wire radiators draws
   assert.equal(noSensor._model(noSensor._zones()[0]).heating, false);
 });
 
+test("a pilot wire module that meters its draw needs no power sensor set: it heats while it draws power (#69)", () => {
+  // A NodOn SIN-4-FP-21 (Zigbee2MQTT or ZHA): its pilot wire select, a power and an energy sensor on one device.
+  const hass = mockHass();
+  hass.entities = { ...hass.entities };
+  const add = (id, state, attributes) => {
+    hass.entities[id] = { entity_id: id, device_id: "fp_salon", platform: "mqtt" };
+    hass.states[id] = { entity_id: id, state, attributes };
+  };
+  add("sensor.salon_radiateur_power", "0", { unit_of_measurement: "W", device_class: "power" });
+  add("sensor.salon_radiateur_energy", "12.3", { unit_of_measurement: "kWh", device_class: "energy" });
+  const config = { zones: [{ name: "Living room", pilot_wire: ["select.salon_radiateur_fil_pilote"] }] };
+  const idle = card(config, hass);
+  const zi = idle._zones()[0];
+  assert.equal(zi.pilot_power["select.salon_radiateur_fil_pilote"], "sensor.salon_radiateur_power");
+  const mi = idle._model(zi);
+  assert.equal(mi.heating, false);
+  assert.match(mi.status, /^Comfort · 0/);
+  hass.states["sensor.salon_radiateur_power"] = { ...hass.states["sensor.salon_radiateur_power"], state: "1480" };
+  const on = card(config, hass);
+  const m = on._model(on._zones()[0]);
+  assert.equal(m.heating, true);
+  assert.match(m.status, /^Heating · Comfort · 1[ ,.\u202f]?480/);
+  assert.match(html(on), /class="pw-power on" data-entity="sensor.salon_radiateur_power"/);
+  // A sensor given by hand wins over the one found.
+  hass.states["sensor.other_power"] = { entity_id: "sensor.other_power", state: "0", attributes: { unit_of_measurement: "W", device_class: "power" } };
+  const given = card({ zones: [{ name: "Living room", pilot_wire: [{ entity: "select.salon_radiateur_fil_pilote", power: "sensor.other_power" }] }] }, hass);
+  assert.equal(given._model(given._zones()[0]).heating, false);
+  // Two power sensors on the module (two channels): whose is whose cannot be told, none is taken.
+  // (Home Assistant pushes new registry and state objects when an entity is added.)
+  hass.entities = { ...hass.entities };
+  hass.states = { ...hass.states };
+  add("sensor.salon_radiateur_power_2", "0", { unit_of_measurement: "W", device_class: "power" });
+  const two = card(config, hass);
+  assert.equal(two._zones()[0].pilot_power["select.salon_radiateur_fil_pilote"], undefined);
+});
+
 test("the editor keeps the power sensors of the pilot wire radiators", () => {
   const ed = new hc.HeatingCardEditor();
   let out;

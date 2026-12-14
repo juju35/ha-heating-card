@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.2 - 2026-12-14
+
+### Fixes
+- **A pilot wire module that meters its draw shows it and heats while it draws power, with no configuration** (#69): the power sensor of the radiator's own device (a Nodon SIN-4-FP-21 or a Legrand cable outlet over Zigbee2MQTT or ZHA, a metering relay) is used when none is given, so the zone reads *Heating · Comfort · 1480 W* instead of *Idle*, its radiator glows and the overview counts it among the zones heating. A sensor given with `{ entity, power }` still wins; a device with several power sensors (a multi-channel module) is left as before.
+
 ## 1.15.1 - 2026-12-13
 
 ### Fixes

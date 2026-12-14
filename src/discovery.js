@@ -164,6 +164,21 @@ export const findRole = (hass, list, role) => {
   return hit?.entity_id;
 };
 
+// The power sensor of a pilot wire radiator's own device (a NodOn SIN-4-FP-21 or a Legrand cable outlet over
+// Zigbee2MQTT or ZHA, a metering relay…), for a radiator given without one (#69): its only power sensor (W or kW),
+// else the only one named as its real-time power; none when it cannot be told whose it is (a multi-channel module).
+export const POWER_UNIT = /^k?w$/i;
+export const pilotPowerOf = (hass, id) =>
+  memo(hass, `ppow:${id}`, () => {
+    const list = deviceEntities(hass, deviceOf(hass, id)).filter((e) => {
+      const st = hass.states[e.entity_id];
+      return e.entity_id.startsWith("sensor.") && dc("power")(st) && POWER_UNIT.test(st.attributes.unit_of_measurement || "");
+    });
+    if (list.length === 1) return list[0].entity_id;
+    const named = list.filter((e) => ROLES.power.id.test(e.entity_id));
+    return named.length === 1 ? named[0].entity_id : undefined;
+  });
+
 export const roleOf = (hass, id, role) => memo(hass, `role:${id}:${role}`, () => findRole(hass, deviceEntities(hass, deviceOf(hass, id)), role));
 
 // The integrations whose climate entity is a zone, with the radiator valves and thermostats serving it as devices of
