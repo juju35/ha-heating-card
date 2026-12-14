@@ -1,11 +1,13 @@
 // The pilot wire radiators' energy today (#69): the meter found on the radiator's device or given in YAML, the
 // recorder's statistics asked for it, the zone's and the home's totals, and their cost at `price`.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import { energyToday, mockHass } from "../scripts/mock-states.mjs";
 import { load } from "./load.mjs";
 
 const hc = load();
+// The statistics are shared by every card (ENERGY): each test starts without any.
+beforeEach(() => hc.ENERGY.clear());
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const SALON = "select.salon_radiateur_fil_pilote";
@@ -99,7 +101,7 @@ test("today's energy is the recorder's change over the calendar day, asked once 
   await tick();
   assert.equal(hass.asked.length, n);
   // Stale after 5 minutes: asked again.
-  for (const e of c._eToday.values()) e.at -= 300001;
+  for (const e of hc.ENERGY.values()) e.at -= 300001;
   c._refresh();
   await tick();
   assert.ok(hass.asked.length > n);
@@ -162,6 +164,17 @@ test("price is a number per kWh, a decimal comma accepted, in Home Assistant's c
   assert.equal(hc.priceOf(""), null);
   assert.equal(hc.priceOf("abc"), null);
   assert.equal(hc.priceOf(undefined), null);
+  // A currency before the number, thousands separators.
+  assert.equal(hc.priceOf("€0.25"), 0.25);
+  assert.equal(hc.priceOf("€ 0,25"), 0.25);
+  assert.equal(hc.priceOf("CHF 0.30"), 0.3);
+  assert.equal(hc.priceOf("$1,234.50"), 1234.5);
+  assert.equal(hc.priceOf("1.234,50 €"), 1234.5);
+  assert.equal(hc.priceOf("1 234,5"), 1234.5);
+  assert.equal(hc.priceOf("1'234.50"), 1234.5);
+  assert.equal(hc.priceOf("1,234,567"), 1234567);
+  assert.equal(hc.priceOf(".25"), 0.25);
+  assert.equal(hc.priceOf("€"), null);
   const hass = recorded({ config: { unit_system: { temperature: "°C" }, currency: "CHF" } });
   const c = await card({ price: "0,5", zones: [{ pilot_wire: TOWEL }] }, hass, hc.HeatingMiniCard);
   assert.match(c._cost(2), /CHF/);
@@ -169,4 +182,172 @@ test("price is a number per kWh, a decimal comma accepted, in Home Assistant's c
   c.setConfig({ zones: [{ pilot_wire: TOWEL }] });
   assert.equal(c._cost(2), "");
   assert.equal(c._energyText(1.2), "1.2 kWh");
+});
+
+// Two radiators on one module (a multi-channel pilot wire module): its sensors are its, not either radiator's.
+const twoOnOne = () => {
+  const hass = recorded();
+  hass.entities = { ...hass.entities, "select.salon_radiateur_2": { entity_id: "select.salon_radiateur_2", device_id: "fp_salon", platform: "mqtt" } };
+  hass.states = { ...hass.states, "select.salon_radiateur_2": { ...hass.states[SALON], entity_id: "select.salon_radiateur_2" } };
+  return hass;
+};
+
+test("a device holding several radiators of the card gives none of them its power or energy sensor; YAML still does", async () => {
+  const hass = twoOnOne();
+  const c = await card({ zones: [{ pilot_wire: [SALON] }, { pilot_wire: ["select.salon_radiateur_2"] }] }, hass);
+  for (const z of c._zones()) {
+    assert.deepEqual(plain(z.pilot_energy), {});
+    assert.deepEqual(plain(z.pilot_power), {});
+  }
+  assert.ok(!hass.asked.some((m) => m.statistic_id === "sensor.salon_radiateur_energy"));
+  // One of them on the card: its device's sensors are found.
+  const one = await card({ zones: [{ pilot_wire: [SALON] }] }, twoOnOne());
+  assert.equal(one._zones()[0].pilot_energy[SALON], "sensor.salon_radiateur_energy");
+  // Given in YAML: kept.
+  const yaml = await card({ zones: [{ pilot_wire: [{ entity: SALON, power: "sensor.salon_radiateur_power", energy: "sensor.salon_radiateur_energy" }, "select.salon_radiateur_2"] }] }, twoOnOne());
+  const z = yaml._zones()[0];
+  assert.deepEqual(plain(z.pilot_energy), { [SALON]: "sensor.salon_radiateur_energy" });
+  assert.deepEqual(plain(z.pilot_power), { [SALON]: "sensor.salon_radiateur_power" });
+  // The overview too.
+  const ov = await card({}, twoOnOne(), hc.HeatingOverviewCard);
+  assert.ok(ov._zones().every((r) => !Object.values(r.pilot_energy).includes("sensor.salon_radiateur_energy")));
+  assert.deepEqual([...hc.sharedDevices(twoOnOne(), [SALON, "select.salon_radiateur_2", TOWEL])], ["fp_salon"]);
+});
+
+test("a meter given to several radiators is counted once in the zone's and the home's energy", async () => {
+  const shared = { entity: TOWEL, energy: "sensor.salon_radiateur_energy" };
+  const c = await card({ zones: [{ name: "Both", pilot_wire: [SALON, shared] }] });
+  assert.ok(Math.abs(c._zoneEnergy(c._zones()[0]) - 3.1) < 1e-9);
+  const ov = await card({ zones: [{ name: "A", pilot_wire: [SALON] }, { name: "B", pilot_wire: [shared] }] }, recorded(), hc.HeatingOverviewCard);
+  assert.match(html(ov), /class="chip nrg" title="Energy today">.*?<span>Today<\/span><b>3\.1 kWh<\/b>/);
+});
+
+test("just after midnight (no change yet, a base known) it is 0 plus what the meter counted; an empty answer is asked again soon", async () => {
+  const id = "sensor.salon_radiateur_energy";
+  const change = null;
+  const hass = recorded({ callWS: async (msg) => (msg.type === "recorder/statistic_during_period" ? { change } : { [id]: [{ start: 0, state: 182.4 }] }) });
+  const c = await card({ zones: [{ pilot_wire: SALON }] }, hass);
+  assert.equal(c._energyToday(id), 0);
+  hass.states = { ...hass.states, [id]: { ...hass.states[id], state: "182.6" } };
+  c.hass = hass;
+  assert.ok(Math.abs(c._energyToday(id) - 0.2) < 1e-9);
+  // Nothing at all known: asked again after a minute, not five.
+  const empty = recorded({ callWS: async () => ({ change: null }) });
+  hc.ENERGY.clear();
+  const e = await card({ zones: [{ pilot_wire: SALON }] }, empty);
+  const entry = hc.ENERGY.get(id);
+  assert.equal(entry.kwh, null);
+  assert.equal(entry.ttl, 60000);
+  const n = empty.asked.length;
+  entry.at -= 60001;
+  e._energyTick();
+  await tick();
+  assert.ok(empty.asked.length > n);
+  // A failing recorder likewise.
+  hc.ENERGY.clear();
+  await card({ zones: [{ pilot_wire: SALON }] }, recorded({ callWS: async () => Promise.reject(new Error("busy")) }));
+  assert.equal(hc.ENERGY.get(id).ttl, 60000);
+});
+
+test("answers redraw a card once, and only when what it shows changed", async () => {
+  const hass = recorded();
+  const c = await card({ zones: [{ pilot_wire: [SALON, TOWEL] }] }, hass);
+  let n = 0;
+  const refresh = c._refresh.bind(c);
+  c._refresh = () => {
+    n++;
+    refresh();
+  };
+  // Both answers come back the same: no redraw.
+  for (const e of hc.ENERGY.values()) e.at -= 300001;
+  c._energyTick();
+  await tick();
+  await tick();
+  assert.equal(n, 0);
+  // Both change: one redraw for the two.
+  const ws = hass.callWS;
+  hass.callWS = (msg) => (msg.type === "recorder/statistic_during_period" ? (hass.asked.push(msg), Promise.resolve({ change: 9 })) : ws(msg));
+  for (const e of hc.ENERGY.values()) e.at -= 300001;
+  c._energyTick();
+  await tick();
+  await tick();
+  assert.equal(n, 1);
+  assert.match(html(c), /9 kWh today/);
+});
+
+test("several cards share one request per meter", async () => {
+  const hass = recorded();
+  const a = new hc.HeatingCard();
+  const b = new hc.HeatingMiniCard();
+  for (const c of [a, b]) {
+    c.setConfig({ zones: [{ pilot_wire: SALON }] });
+    c.hass = hass;
+  }
+  await tick();
+  await tick();
+  const asked = (type) => hass.asked.filter((m) => m.type === type && (m.statistic_id || m.statistic_ids[0]) === "sensor.salon_radiateur_energy").length;
+  assert.equal(asked("recorder/statistic_during_period"), 1);
+  assert.equal(asked("recorder/statistics_during_period"), 1);
+  assert.match(html(b), /Today 3\.1 kWh/);
+  // Stale: asked once again for both.
+  for (const e of hc.ENERGY.values()) e.at -= 300001;
+  a._energyTick();
+  b._energyTick();
+  await tick();
+  assert.equal(asked("recorder/statistic_during_period"), 2);
+});
+
+test("nothing is asked for once the card is off the page, nor for a radiator removed from its configuration", async () => {
+  const hass = recorded();
+  const c = await card({ zones: [{ pilot_wire: [SALON, TOWEL] }] }, hass);
+  const of = (id) => hass.asked.filter((m) => (m.statistic_id || m.statistic_ids?.[0]) === id).length;
+  // A radiator removed: its meter is no longer polled.
+  c.setConfig({ zones: [{ pilot_wire: [SALON] }] });
+  assert.deepEqual([...c._eToday.keys()], ["sensor.salon_radiateur_energy"]);
+  const towel = of("sensor.salle_de_bain_seche_serviettes_energie");
+  for (const e of hc.ENERGY.values()) e.at -= 300001;
+  c._energyTick();
+  await tick();
+  assert.equal(of("sensor.salle_de_bain_seche_serviettes_energie"), towel);
+  assert.ok(!hc.ENERGY.get("sensor.salle_de_bain_seche_serviettes_energie").cards.has(c));
+  // Off the page: no request, at a tick or at a new hass.
+  c.disconnectedCallback();
+  const n = hass.asked.length;
+  for (const e of hc.ENERGY.values()) e.at -= 300001;
+  c._energyTick();
+  c.hass = { ...hass };
+  c._refresh();
+  await tick();
+  assert.equal(hass.asked.length, n);
+  // Back: asked again.
+  c.connectedCallback();
+  await tick();
+  assert.ok(hass.asked.length > n);
+});
+
+test("the day is Home Assistant's, not the browser's", () => {
+  // 23:30 UTC: already the next day in Paris, not yet in New York.
+  const at = Date.UTC(2026, 11, 14, 23, 30);
+  assert.equal(hc.dayKey({ config: { time_zone: "Europe/Paris" } }, at), "2026-12-15");
+  assert.equal(hc.dayKey({ config: { time_zone: "America/New_York" } }, at), "2026-12-14");
+  assert.match(hc.dayKey({ config: { time_zone: "Not/AZone" } }), /\d/);
+});
+
+test("the energy meter found leaves out returned or produced energy, and a module's total beside its channels", () => {
+  const out = mockHass();
+  addSensor(out, "sensor.salon_radiateur_energy_returned", "fp_salon", "1", meter());
+  addSensor(out, "sensor.salon_radiateur_produced_energy", "fp_salon", "1", meter());
+  addSensor(out, "sensor.salon_radiateur_summation_received", "fp_salon", "1", meter());
+  assert.equal(hc.pilotEnergyOf(out, SALON), "sensor.salon_radiateur_energy");
+  const ch = mockHass();
+  addSensor(ch, "sensor.salon_radiateur_energy_l1", "fp_salon", "1", meter());
+  addSensor(ch, "sensor.salon_radiateur_energy_l2", "fp_salon", "1", meter());
+  assert.equal(hc.pilotEnergyOf(ch, SALON), undefined);
+});
+
+test("a count in the overview's summary is escaped", async () => {
+  const ov = await card({ price: "0.25" }, recorded(), hc.HeatingOverviewCard);
+  const chip = ov._count("energy", "x", "<i>1</i>", "nrg");
+  assert.doesNotMatch(chip, /<i>/);
+  assert.match(chip, /<b>&lt;i&gt;1&lt;\/i&gt;<\/b>/);
 });

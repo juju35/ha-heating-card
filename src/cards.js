@@ -3,8 +3,8 @@ import { esc, fmtNum, humanize, intlLocale, kwhOf, lang, numOf, priceOf, t, unav
 import { svgIcon } from "./icons.js";
 import { BOOST, HEAT, IDLE, MODE_COLORS, MODE_ICONS, PILOT_COLORS } from "./colors.js";
 import { COMFORT_TAGS, PILOT_ICONS, PILOT_ORDER, pilotMode, presetIcon, presetKey } from "./presets-pilot-wire.js";
-import { BATTERY_LOW, CLIMATE_FAN_MODE, ENERGY_TTL, LEVEL_WAIT, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
-import { AGUA_IOT, BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, isFanOnly, nameOf, pilotEnergyOf, pilotPowerOf, roleFor, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
+import { BATTERY_LOW, CLIMATE_FAN_MODE, ENERGY_RETRY, ENERGY_TTL, LEVEL_WAIT, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
+import { AGUA_IOT, BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, isFanOnly, nameOf, pilotEnergyOf, pilotPowerOf, roleFor, sharedDevices, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
 import { SCHEDULES, fetchWeek, isScheduler, schedulerWeek, weekNow } from "./schedules.js";
 import { art, variantOf } from "./illustrations.js";
 import { BANNER_DEVICES, BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme } from "./illustrated-header.js";
@@ -145,6 +145,19 @@ export const scrollerOf = (el) => {
 // The rows already made up for in this frame, by scroller: two cards side by side share a grid row, and grow with it
 // together; the page is moved once.
 export const ANCHORED = new Map();
+// The radiators' energy today, per meter and shared by every card (as SCHEDULES): { day, at, ttl, kwh, base, pending,
+// cards }, `cards` being the cards that show it, told when an answer comes.
+export const ENERGY = new Map();
+// Today's date where Home Assistant is (its time zone, the recorder's calendar day), else the browser's.
+export const dayKey = (hass, at = Date.now()) => {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: hass?.config?.time_zone || undefined, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  } catch {
+    return new Date(at).toDateString();
+  }
+};
+// Two energies that draw the same (both unknown, or within a thousandth of a Wh).
+export const sameEnergy = (a, b) => (a == null || b == null ? (a ?? null) === (b ?? null) : Math.abs(a - b) < 1e-6);
 // What identifies the focused control across a render (its tag and data attributes).
 export const focusKey = (el) => {
   const data = [...(el?.attributes || [])].filter((a) => a.name.startsWith("data-")).map((a) => [a.name, a.value]);
@@ -223,6 +236,7 @@ export class HeatingCard extends HTMLElement {
   }
 
   connectedCallback() {
+    this._gone = false;
     this._outside.on();
     // Back on the page after leaving it: rendered again in its default state.
     if (this._hass && this._config) this._refresh();
@@ -240,8 +254,7 @@ export class HeatingCard extends HTMLElement {
     this._tick = setInterval(() => {
       const folded = this._setZoom && !this._zoomed; // a mini card in its compact view draws no schedule
       if (!folded && this._config?.show_schedule !== false && this._zonesNow?.some((z) => z.schedule)) this._refresh();
-      // The radiators' energy today is fetched again once stale: the answer redraws the card when it changed.
-      for (const sensor of this._eToday?.keys() || []) this._energyFetch(sensor);
+      this._energyTick();
     }, 60000);
   }
 
@@ -319,6 +332,9 @@ export class HeatingCard extends HTMLElement {
     this._toggled = new Map();
     this._timer = null;
     clearInterval(this._tick);
+    // No energy asked for, nor drawn, while off the page; asked again once back.
+    this._gone = true;
+    this._energyForget();
     clearTimeout(this._tempTimer);
     clearTimeout(this._settleTimer);
     for (const b of this._levelBusy?.values() || []) clearTimeout(b.timer);
@@ -346,6 +362,8 @@ export class HeatingCard extends HTMLElement {
     this.toggleAttribute?.("hide-title", config.show_title === false);
     this.toggleAttribute?.("hide-subtitle", config.show_subtitle === false);
     this._sig = null;
+    // The meters of the former configuration are no longer asked for (those still shown come back at the render).
+    this._energyForget();
     this._update();
   }
 
@@ -405,7 +423,12 @@ export class HeatingCard extends HTMLElement {
     const key = [this._config, h.entities, h.devices, h.areas, h.floors, stateCount(h.states), lang(h, this._config)];
     let c = this._zoneCache;
     if (!c || key.some((v, i) => v !== c.key[i])) {
-      c = this._zoneCache = { key, zones: zonesOf(h, this._config).map((z, i) => [z, this._resolve(z, i)]) };
+      const zones = zonesOf(h, this._config);
+      const shared = sharedDevices(h, zones.flatMap((z) => z.pilot_wire));
+      c = this._zoneCache = { key, zones: zones.map((z, i) => [z, this._resolve(z, i, shared)]) };
+      // Meters no longer shown (a radiator removed, a registry change) are no longer asked for.
+      const keep = new Set(c.zones.flatMap(([, r]) => Object.values(r.pilot_energy || {})));
+      this._energyForget((s) => !keep.has(s));
     }
     // Several Scheduler switches acting on a found zone: the one enabled now, else the first (chosen at each update,
     // the zones being kept while the entities do not change).
@@ -420,7 +443,8 @@ export class HeatingCard extends HTMLElement {
 
   // A zone with its entities found: the thermostat's device roles (overridable with `entities`), the zone's own
   // temperature / humidity / window sensors winning, and its pilot wire radiators.
-  _resolve(z, index) {
+  // `shared`: the devices holding several of the card's radiators (sharedDevices), whose sensors are not given to them.
+  _resolve(z, index, shared = sharedDevices(this._hass, z.pilot_wire)) {
     const hass = this._hass;
     const id = z.entity && hass.states[z.entity] ? z.entity : null;
     const ent = { main: id };
@@ -455,16 +479,18 @@ export class HeatingCard extends HTMLElement {
     const switches = id ? deviceEntities(hass, deviceOf(hass, id)).map((e) => e.entity_id).filter((s) => s.startsWith("switch.") && !used.has(s) && !pilots.includes(s) && !hidden.has(s)) : [];
     const name = this._zoneName(z, id, pilots);
     // A radiator's power sensor: the one given, else the one of its own device (a pilot wire module that meters, #69),
-    // so that it reads its draw and heats while it draws power without any configuration.
+    // so that it reads its draw and heats while it draws power without any configuration; none is found for a device
+    // holding several of the card's radiators (whose radiator it meters cannot be told).
+    const own = (p) => !shared.has(deviceOf(hass, p));
     const pilot_power = { ...(z.pilot_power || {}) };
     for (const p of pilots) {
-      if (pilot_power[p]) continue;
+      if (pilot_power[p] || !own(p)) continue;
       const found = pilotPowerOf(hass, p);
       if (found && found !== ent.power) pilot_power[p] = found;
     }
     // Its energy meter likewise (`energy`, else its device's), for its energy today.
     const pilot_energy = { ...(z.pilot_energy || {}) };
-    for (const p of pilots) pilot_energy[p] ||= pilotEnergyOf(hass, p);
+    for (const p of pilots) if (!pilot_energy[p] && own(p)) pilot_energy[p] = pilotEnergyOf(hass, p);
     return { ...z, index, id, ent, ownTemp, watch, pilots, pilot_power, pilot_energy, switches, name, missing, schedule: z.schedule && hass.states[z.schedule] ? z.schedule : null };
   }
 
@@ -903,49 +929,101 @@ export class HeatingCard extends HTMLElement {
   // recorder's change since midnight (statistic_during_period over the calendar day, its hourly statistics and the
   // 5-minute ones of the hour going on, so up to the last 5-minute statistic compiled), plus what the meter counted
   // since that statistic (its state now less the one the statistic ended on), so that it follows the meter live.
-  // Fetched again every 5 minutes (ENERGY_TTL) and after midnight, cached per sensor.
+  // Fetched again every 5 minutes (ENERGY_TTL), after midnight (Home Assistant's) and a minute after an empty answer,
+  // shared by every card (ENERGY). The value drawn is kept, so that an answer redraws only a card it changes.
   _energyToday(sensor) {
     if (!sensor) return null;
-    const hit = this._energyFetch(sensor);
-    if (hit?.kwh == null) return null;
+    this._energyFetch(sensor);
+    const v = this._energyValue(sensor);
+    if (this._eToday?.has(sensor)) this._eToday.set(sensor, v);
+    return v;
+  }
+
+  _energyValue(sensor) {
+    const hit = ENERGY.get(sensor);
+    if (hit?.kwh == null || hit.day !== dayKey(this._hass)) return null;
     const now = kwhOf(this._st(sensor));
     return hit.kwh + (now != null && hit.base != null && now > hit.base ? now - hit.base : 0);
   }
 
-  // The cached statistics of a meter for today ({ day, at, kwh, base }), fetched when missing or stale.
+  // The meters shown are asked for again once stale (every minute while on the page).
+  _energyTick() {
+    for (const sensor of [...(this._eToday?.keys() || [])]) this._energyFetch(sensor);
+  }
+
+  // The card no longer shows these meters (every one by default): not told of their answers, not asked for any more.
+  _energyForget(test = () => true) {
+    for (const sensor of [...(this._eToday?.keys() || [])]) {
+      if (!test(sensor)) continue;
+      ENERGY.get(sensor)?.cards.delete(this);
+      this._eToday.delete(sensor);
+    }
+  }
+
+  // An answer came for a meter: the card is drawn again, once for all the answers of the moment, when what it shows
+  // changed.
+  _energyChanged(sensor) {
+    if (this._gone || !this._eToday?.has(sensor)) return;
+    if (sameEnergy(this._energyValue(sensor), this._eToday.get(sensor))) return;
+    if (this._energyQueued) return;
+    this._energyQueued = true;
+    Promise.resolve().then(() => {
+      this._energyQueued = false;
+      if (!this._gone) this._refresh();
+    });
+  }
+
+  // The shared statistics of a meter for today, asked for when missing or stale (never while the card is off the page).
   _energyFetch(sensor) {
     const h = this._hass;
-    if (typeof h?.callWS !== "function") return null;
-    const cache = (this._eToday ||= new Map());
-    const day = new Date().toDateString();
-    const hit = cache.get(sensor);
-    if (hit && hit.day === day && (hit.pending || Date.now() - hit.at < ENERGY_TTL)) return hit;
-    const kept = hit?.day === day ? hit : { kwh: null, base: null };
-    const entry = { ...kept, day, at: Date.now(), pending: true };
-    cache.set(sensor, entry);
+    if (!sensor || typeof h?.callWS !== "function") return null;
+    const day = dayKey(h);
+    const hit = ENERGY.get(sensor);
+    const today = hit?.day === day ? hit : null;
+    if (this._gone) return today;
+    if (!this._eToday) this._eToday = new Map();
+    if (!this._eToday.has(sensor)) this._eToday.set(sensor, undefined);
+    const cards = hit?.cards || new Set();
+    cards.add(this);
+    if (today && (today.pending || Date.now() - today.at < today.ttl)) return today;
+    const entry = { day, at: Date.now(), ttl: ENERGY_TTL, kwh: today?.kwh ?? null, base: today?.base ?? null, pending: true, cards };
+    ENERGY.set(sensor, entry);
     const units = { energy: "kWh" };
     const since = new Date(Date.now() - 3600000).toISOString();
     const ask = (msg) => Promise.resolve().then(() => h.callWS(msg));
+    const done = (kwh, base) => {
+      // An empty answer (no statistic yet today, the recorder busy) is asked again soon, not in 5 minutes.
+      Object.assign(entry, { at: Date.now(), ttl: kwh == null ? ENERGY_RETRY : ENERGY_TTL, kwh, base, pending: false });
+      for (const card of [...entry.cards]) card._energyChanged(sensor);
+    };
     Promise.all([
       ask({ type: "recorder/statistic_during_period", statistic_id: sensor, calendar: { period: "day" }, types: ["change"], units }),
       // The meter's state at the end of its last 5-minute statistic, the base of what it counted since.
       ask({ type: "recorder/statistics_during_period", start_time: since, statistic_ids: [sensor], period: "5minute", types: ["state"], units }).catch(() => null),
     ])
       .then(([r, last]) => {
-        const kwh = Number.isFinite(r?.change) ? r.change : null;
-        const base = Number(last?.[sensor]?.at(-1)?.state);
-        const next = { day, at: Date.now(), kwh, base: Number.isFinite(base) ? base : null };
-        cache.set(sensor, next);
-        if (next.kwh !== kept.kwh || next.base !== kept.base) this._refresh();
+        const rows = last?.[sensor];
+        const base = Number(Array.isArray(rows) && rows.length ? rows[rows.length - 1].state : Number.NaN);
+        const known = Number.isFinite(base) ? base : null;
+        // Just after midnight the day has no statistic yet (change null): nothing counted today but what the meter
+        // counted since its last statistic.
+        const kwh = Number.isFinite(r?.change) ? r.change : known != null ? 0 : null;
+        done(kwh, known);
       })
-      .catch(() => cache.set(sensor, { day, at: Date.now(), kwh: null, base: null }));
+      .catch(() => done(entry.kwh, entry.base));
     return entry;
   }
 
-  // The sum of today's energy of a zone's radiators, or null when none is known.
-  _zoneEnergy(z) {
-    const v = z.pilots.map((p) => this._energyToday(z.pilot_energy?.[p])).filter((x) => x != null);
+  // The sum of today's energy of meters, each counted once (two radiators given the same meter), or null when none is
+  // known.
+  _energySum(sensors) {
+    const v = [...new Set(sensors.filter(Boolean))].map((s) => this._energyToday(s)).filter((x) => x != null);
     return v.length ? v.reduce((a, b) => a + b, 0) : null;
+  }
+
+  // The sum of today's energy of a zone's radiators.
+  _zoneEnergy(z) {
+    return this._energySum(z.pilots.map((p) => z.pilot_energy?.[p]));
   }
 
   _kwh(v) {

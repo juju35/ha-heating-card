@@ -10,7 +10,7 @@ import { svgIcon } from "./icons.js";
 import { BOOST, HEAT, IDLE, PILOT_COLORS } from "./colors.js";
 import { PILOT_ICONS, PILOT_ORDER, presetKey } from "./presets-pilot-wire.js";
 import { BATTERY_LOW, CLIMATE_PRESET, CLIMATE_TURN_OFF } from "./feature-flags-timings.js";
-import { areaIdOf, areaSensor, deviceName, nameOf, zonesOf } from "./discovery.js";
+import { areaIdOf, areaSensor, deviceName, nameOf, sharedDevices, zonesOf } from "./discovery.js";
 import { art, variantOf } from "./illustrations.js";
 import { OVERVIEW_STYLE } from "./styles.js";
 import { HeatingCard, HeatingMiniCard, isOutside, watchOutside } from "./cards.js";
@@ -120,10 +120,15 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     const floors = listOf(c.floors);
     const exAreas = listOf(c.exclude_areas);
     const exFloors = listOf(c.exclude_floors);
-    return zones
+    const kept = zones
       .filter((z) => (!areas.length || areas.includes(z.area)) && !exAreas.includes(z.area))
-      .filter((z) => (!floors.length || floors.includes(floorOf(z.area))) && !exFloors.includes(floorOf(z.area)))
-      .map((z, i) => this._resolve(z, i));
+      .filter((z) => (!floors.length || floors.includes(floorOf(z.area))) && !exFloors.includes(floorOf(z.area)));
+    const shared = sharedDevices(h, kept.flatMap((z) => z.pilot_wire));
+    const out = kept.map((z, i) => this._resolve(z, i, shared));
+    // Meters no longer shown (a radiator left out, a registry change) are no longer asked for.
+    const meters = new Set(out.flatMap((r) => Object.values(r.pilot_energy || {})));
+    this._energyForget((s) => !meters.has(s));
+    return out;
   }
 
   // What needs a look in a zone: an open window, a low battery, a device offline ([icon, text, entity, kind]).
@@ -203,7 +208,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
   }
 
   _count(icon, text, n, cls, attrs = "") {
-    return `<span class="chip ${cls}"${attrs}>${svgIcon(icon)}<span>${esc(text)}</span><b>${n}</b></span>`;
+    return `<span class="chip ${cls}"${attrs}>${svgIcon(icon)}<span>${esc(text)}</span><b>${esc(n)}</b></span>`;
   }
 
   _stats(models) {
@@ -257,8 +262,9 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       }
     }
     // The pilot wire radiators' energy today in the whole home, and its cost with `price`.
-    const per = c.show_pilot_wire !== false ? models.map((m) => this._zoneEnergy(m.z)).filter((x) => x != null) : [];
-    if (per.length) counts.push(this._count("energy", this._t("energy_today"), this._energyText(per.reduce((a, b) => a + b, 0)), "nrg", ` title="${esc(this._t("ov_energy"))}"`));
+    // A meter given to radiators of several zones is counted once.
+    const home = c.show_pilot_wire !== false ? this._energySum(models.flatMap((m) => m.z.pilots.map((p) => m.z.pilot_energy?.[p]))) : null;
+    if (home != null) counts.push(this._count("energy", this._t("energy_today"), this._energyText(home), "nrg", ` title="${esc(this._t("ov_energy"))}"`));
     return `<div class="stats">${stats.join("")}</div>${counts.length ? `<div class="counts">${counts.join("")}</div>` : ""}`;
   }
 

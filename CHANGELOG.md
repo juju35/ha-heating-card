@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.16.1 - 2026-12-14
+
+### Fixes
+- **Pilot wire energy edge cases** (#69):
+  - A module holding several of the card's radiators (a multi-channel pilot wire module) no longer gives each of them its power or energy sensor; `{ entity, power, energy }` in YAML still does. A meter given to several radiators is counted once in a zone's and the home's energy.
+  - Just after midnight, before the day's first statistic, the energy reads 0 plus what the meter counted instead of nothing; an empty answer is asked again after a minute, not five.
+  - The day starts at midnight in Home Assistant's time zone, not the browser's.
+  - The statistics are shared by every card (one request per meter); an answer redraws a card once, and only when the energy it shows changed. A card off the page, or a radiator removed from its configuration, is no longer polled.
+  - The meter found leaves out returned, produced or exported energy, and a module's total beside its per-channel meters (`_energy_l1`, `_energy_l2`).
+  - `price` accepts thousands separators and a currency before the number (*€0.25*, *1 234,50*).
+  - Works on Safari before 15.4.
+
 ## 1.16.0 - 2026-12-14
 
 ### Features

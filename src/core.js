@@ -58,11 +58,25 @@ export const kwhOf = (st) => {
   const u = st?.attributes?.unit_of_measurement || "";
   return v == null ? null : /^wh$/i.test(u) ? v / 1000 : /^mwh$/i.test(u) ? v * 1000 : v;
 };
-// A price typed by hand: a number, or text with a decimal comma or a currency ("0,2516", "0.25 €"); null without one.
+// A price typed by hand: a number, or text with a decimal comma, thousands separators, or a currency before or after
+// it ("0,2516", "0.25 €", "€0.25", "CHF 1'234.50", "1.234,5"); null without one. One kind of separator alone is the
+// decimal one, unless it comes more than once.
 export const priceOf = (v) => {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (typeof v !== "string") return null;
-  const n = Number.parseFloat(v.trim().replace(/\s/g, "").replace(",", "."));
+  const m = v.replace(/[\s'\u2019]/g, "").match(/^(?:\p{Sc}|[a-z]{3})?([+-]?(?:\d[\d.,]*|[.,]\d[\d.,]*))/iu);
+  if (!m) return null;
+  let s = m[1].replace(/[.,]+$/, "");
+  const dot = s.lastIndexOf(".");
+  const comma = s.lastIndexOf(",");
+  if (dot >= 0 && comma >= 0) {
+    const dec = dot > comma ? "." : ",";
+    s = s.split(dec === "." ? "," : ".").join("").replace(",", ".");
+  } else {
+    const sep = dot >= 0 ? "." : ",";
+    s = s.split(sep).length > 2 ? s.split(sep).join("") : s.replace(",", ".");
+  }
+  const n = Number(s);
   return Number.isFinite(n) ? n : null;
 };
 export const fmtNum = (locale, v, digits = 1) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString(locale, { maximumFractionDigits: digits }));

@@ -18,3 +18,5 @@ export const TEMP_DEBOUNCE = 900;
 export const TEMP_SETTLE = 10000;
 // The pilot wire radiators' energy today: fetched again from the recorder's statistics after this long (ms).
 export const ENERGY_TTL = 300000;
+// An empty answer (no statistics yet, the recorder busy or failing) is asked again after this long (ms), not ENERGY_TTL.
+export const ENERGY_RETRY = 60000;

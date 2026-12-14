@@ -181,18 +181,37 @@ export const pilotPowerOf = (hass, id) =>
 
 // The energy meter of a pilot wire radiator's own device, as pilotPowerOf: its only cumulative energy sensor (Wh, kWh
 // or MWh, state_class total or total_increasing), else the only one named as its energy (`_energy`, `_energie`,
-// Zigbee's `_summation_delivered`); none when it cannot be told whose it is (a multi-channel module).
+// Zigbee's `_summation_delivered`); none when it cannot be told whose it is (a multi-channel module, whose per-channel
+// meters `_energy_l1`, `_energy_l2` sit beside the total). A meter of the energy returned, produced or exported (a
+// solar or bidirectional meter's other side) is never a radiator's.
 export const ENERGY_UNIT = /^[km]?wh$/i;
+export const ENERGY_OUT = /(return|produc|export|inject|feed_?in|generat|received|surplus|_out(_|$))/;
+export const ENERGY_CHANNEL = /_(l|ch|channel|phase|output|relay)_?\d+$/;
 export const pilotEnergyOf = (hass, id) =>
   memo(hass, `pnrg:${id}`, () => {
     const list = deviceEntities(hass, deviceOf(hass, id)).filter((e) => {
       const st = hass.states[e.entity_id];
-      return e.entity_id.startsWith("sensor.") && dc("energy")(st) && ENERGY_UNIT.test(st.attributes.unit_of_measurement || "") && /^total/.test(st.attributes.state_class || "");
+      return e.entity_id.startsWith("sensor.") && dc("energy")(st) && ENERGY_UNIT.test(st.attributes.unit_of_measurement || "") && /^total/.test(st.attributes.state_class || "") && !ENERGY_OUT.test(e.entity_id);
     });
     if (list.length === 1) return list[0].entity_id;
+    if (list.some((e) => ENERGY_CHANNEL.test(e.entity_id))) return undefined;
     const named = list.filter((e) => /_(energy|energie|summation_delivered)$/.test(e.entity_id));
     return named.length === 1 ? named[0].entity_id : undefined;
   });
+
+// The devices holding more than one of `pilots` (a multi-channel pilot wire module): their power and energy sensors
+// cannot be told apart, so none is given to their radiators without YAML.
+export const sharedDevices = (hass, pilots) => {
+  const seen = new Set();
+  const shared = new Set();
+  for (const p of new Set(pilots)) {
+    const dev = deviceOf(hass, p);
+    if (!dev) continue;
+    if (seen.has(dev)) shared.add(dev);
+    seen.add(dev);
+  }
+  return shared;
+};
 
 export const roleOf = (hass, id, role) => memo(hass, `role:${id}:${role}`, () => findRole(hass, deviceEntities(hass, deviceOf(hass, id)), role));
 
