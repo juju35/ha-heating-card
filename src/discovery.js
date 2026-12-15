@@ -94,19 +94,25 @@ export const STOVE_STEPS = ["off", "ignition", "burning", "cooling"];
 // The outdoor sensor never stands for the room: skip it when looking for the indoor one.
 export const OUTDOOR = /(outdoor|exterieur|aussen|exterior)/;
 
-// The device switches listed as options: icon and label (`sw_<key>`) from the entity ID, since integrations often
-// name them in English only. The first match wins; others keep their own name.
+// The device switches listed as options: icon and label (`sw_<key>`) from the registry translation_key (fourth item),
+// else from the entity ID, since integrations often name them in English only. The first match wins; others keep their
+// own name. The quiet, health, fresh air and X-Fan switches are an air conditioner's (Gree, through the gree or
+// gree_cloud integration).
 export const SWITCHES = [
   [/child_?lock|lock|verrou|kindersicherung/, "lock", "child_lock"],
   [/window|fenetre|fenster/, "window", "window_detection"],
   [/frost|freeze|antigel|hors_?gel/, "frost", "frost"],
+  [/(?:^|_)(?:quiet|silent|silencieux|silencieuse|silencioso|silenzioso|leise)(?:_|$)/, "quiet", "quiet", ["quiet"]],
+  [/(?:^|_)(?:health|sante)(?:_|$)/, "health", "health", ["health_mode", "health"]],
+  [/(?:^|_)(?:fresh_?air|air_?frais|frischluft)(?:_|$)/, "fresh_air", "fresh_air", ["fresh_air"]],
+  [/(?:^|_)(?:x_?fan|xtra_?fan)(?:_|$)/, "fan", "xfan", ["xfan"]],
   [/eco/, "eco", "eco"],
   [/display|screen|ecran|led/, "monitor", "display"],
   [/tone|sound|buzzer|beep|bip/, "sound", "sound"],
   [/boost|turbo/, "boost", "boost"],
-  [/light|lamp/, "light", "light"],
+  [/light|lamp/, "light", "light", ["light"]],
 ];
-export const switchInfo = (id) => SWITCHES.find(([re]) => re.test(id.split(".")[1] || id));
+export const switchInfo = (id, key) => (key && SWITCHES.find((s) => s[3]?.includes(key))) || SWITCHES.find(([re]) => re.test(id.split(".")[1] || id));
 
 // Memo for the lookups that scan the registry or all of `hass.states`, keyed on the `hass.entities` object (it only
 // changes with the registry) and started over when the number of states changes (states still arriving at start-up)

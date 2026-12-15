@@ -12,6 +12,11 @@ import { BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, textWidth } from "./s
 import { listOf } from "./overview-card.js";
 import { STRINGS } from "./i18n/strings.js";
 
+const underlyingClimates = (h, id) => {
+  const ids = h.states[id]?.attributes?.vtherm_over_climate?.underlying_entities;
+  return ids ? listOf(ids).filter((e) => typeof e === "string" && e.startsWith("climate.")) : [];
+};
+
 export const DEFAULT_COLLAPSED = ["schedule"];
 // The durations a timed preset offers by default (#62), in minutes: `timed_preset_durations` replaces them.
 export const TIMED_DURATIONS = [15, 30, 60, 120, 180];
@@ -415,14 +420,15 @@ export class HeatingCard extends HTMLElement {
   }
 
   // ── Zones ──
-  // Resolved again only when the configuration, the registries, the language or the number of entities change (what
-  // the resolution reads, as `memo`); a state push otherwise reuses them. The name, which can follow an entity's
+  // VTherm can change its underlying climates on a state push alone. Compare IDs by value so an equivalent
+  // array does not invalidate the cache. The name, which can follow an entity's
   // friendly_name, is worked out again each time (cheap).
   _zones() {
     const h = this._hass;
     const key = [this._config, h.entities, h.devices, h.areas, h.floors, stateCount(h.states), lang(h, this._config)];
     let c = this._zoneCache;
-    if (!c || key.some((v, i) => v !== c.key[i])) {
+    if (!c || key.some((v, i) => v !== c.key[i]) ||
+        c.zones.some(([, r]) => underlyingClimates(h, r.id).join(",") !== r.underlyingKey)) {
       const zones = zonesOf(h, this._config);
       const shared = sharedDevices(h, zones.flatMap((z) => z.pilot_wire));
       c = this._zoneCache = { key, zones: zones.map((z, i) => [z, this._resolve(z, i, shared)]) };
@@ -474,9 +480,15 @@ export class HeatingCard extends HTMLElement {
     const pilots = z.pilot_wire.filter((p) => hass.states[p]);
     const missing = (z.entity && !id) || (!z.entity && z.pilot_wire.length && !pilots.length);
     const used = new Set(Object.values(ent).filter(Boolean));
-    // The option toggles: the thermostat's other switches, but those listed in `exclude`.
+    // Keep the thermostat's own options. On underlying devices expose only visible controls.
     const hidden = new Set(listOf(this._config.exclude));
-    const switches = id ? deviceEntities(hass, deviceOf(hass, id)).map((e) => e.entity_id).filter((s) => s.startsWith("switch.") && !used.has(s) && !pilots.includes(s) && !hidden.has(s)) : [];
+    const under = underlyingClimates(hass, id);
+    const primary = deviceOf(hass, id);
+    const devices = new Set([primary, ...under.map((e) => deviceOf(hass, e))].filter(Boolean));
+    const switches = [...devices].flatMap((d) => deviceEntities(hass, d))
+      .filter((e) => e.device_id === primary || (!e.hidden && !e.entity_category))
+      .map((e) => e.entity_id)
+      .filter((s) => s.startsWith("switch.") && !used.has(s) && !pilots.includes(s) && !hidden.has(s));
     const name = this._zoneName(z, id, pilots);
     // A radiator's power sensor: the one given, else the one of its own device (a pilot wire module that meters, #69),
     // so that it reads its draw and heats while it draws power without any configuration; none is found for a device
@@ -491,7 +503,7 @@ export class HeatingCard extends HTMLElement {
     // Its energy meter likewise (`energy`, else its device's), for its energy today.
     const pilot_energy = { ...(z.pilot_energy || {}) };
     for (const p of pilots) if (!pilot_energy[p] && own(p)) pilot_energy[p] = pilotEnergyOf(hass, p);
-    return { ...z, index, id, ent, ownTemp, watch, pilots, pilot_power, pilot_energy, switches, name, missing, schedule: z.schedule && hass.states[z.schedule] ? z.schedule : null };
+    return { ...z, index, id, ent, ownTemp, watch, pilots, pilot_power, pilot_energy, switches, underlyingKey: under.join(","), name, missing, schedule: z.schedule && hass.states[z.schedule] ? z.schedule : null };
   }
 
   // Every entity the card shows, for the render signature.
@@ -1788,7 +1800,7 @@ export class HeatingCard extends HTMLElement {
     const items = z.switches
       .map((id) => {
         const st = this._st(id);
-        const info = switchInfo(id);
+        const info = switchInfo(id, this._hass.entities?.[id]?.translation_key);
         const on = st.state === "on";
         const label = info ? this._t(`sw_${info[2]}`) : this._label(id);
         return `<button class="toggle${on ? " on" : ""}" data-action="toggle" data-entity="${esc(id)}" aria-pressed="${on}"${unavailable(st) ? " disabled" : ""}>${svgIcon(info?.[1] || "toggle")}${esc(label)}</button>`;
