@@ -1081,6 +1081,12 @@ test("heating_from: temperature — a thermostat stuck on idle heats while its r
   set({ hvac_action: "idle", current_temperature: 22, temperature: 22 });
   assert.equal(model(zone).heating, false);
   assert.equal(model(zone).status, "Idle");
+  // An action off in heat mode is guessed the same way (#75)
+  set({ hvac_action: "off", current_temperature: 19.5, temperature: 22 });
+  assert.equal(model(zone).heating, true);
+  set({ hvac_action: "off", current_temperature: 23, temperature: 22 });
+  assert.equal(model(zone).heating, false);
+  assert.equal(model({ zones: [{ entity: id }] }).heating, false, "without the option, off is believed");
   // Off stays off; an entity that does say it heats is believed.
   set({ hvac_action: "off", current_temperature: 18, temperature: 22 }, "off");
   assert.equal(model(zone).heating, false);
