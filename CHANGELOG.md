@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.1 - 2026-12-19
+
+### Fixes
+- A thermostat in heat mode that reports `hvac_action: off` (for example a Versatile Thermostat with no heat demand) no longer shows the heating animation: no flame and no rising heat on the illustration, consistent with its status. A stove's phase or a boiler's burner sensor can still say it heats, and with `heating_from: temperature` an `off` thermostat heats while its room is below its target, as an `idle` one (#75).
+
 ## 1.17.0 - 2026-12-15
 
 ### Features

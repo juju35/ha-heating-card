@@ -1081,6 +1081,12 @@ test("heating_from: temperature — a thermostat stuck on idle heats while its r
   set({ hvac_action: "idle", current_temperature: 22, temperature: 22 });
   assert.equal(model(zone).heating, false);
   assert.equal(model(zone).status, "Idle");
+  // An action off in heat mode is guessed the same way (#75)
+  set({ hvac_action: "off", current_temperature: 19.5, temperature: 22 });
+  assert.equal(model(zone).heating, true);
+  set({ hvac_action: "off", current_temperature: 23, temperature: 22 });
+  assert.equal(model(zone).heating, false);
+  assert.equal(model({ zones: [{ entity: id }] }).heating, false, "without the option, off is believed");
   // Off stays off; an entity that does say it heats is believed.
   set({ hvac_action: "off", current_temperature: 18, temperature: 22 }, "off");
   assert.equal(model(zone).heating, false);
@@ -1341,4 +1347,23 @@ test("AC option names match whole words and prefer registry keys", async () => {
   for (const id of ["x_fan", "xfan", "xtra_fan"]) assert.equal(switchInfo(`switch.ac_${id}`)[2], "xfan");
   assert.equal(switchInfo("switch.ac_mode_silencieux")[2], "quiet");
   assert.equal(switchInfo("switch.ac_quiet", "health_mode")[2], "health");
+});
+
+test("hvac_action off in heat mode does not heat: no flame, no heat waves (#75)", () => {
+  const hass = mockHass();
+  const id = "climate.salon_thermostat";
+  hass.states[id] = {
+    ...hass.states[id],
+    state: "heat",
+    attributes: { ...hass.states[id].attributes, hvac_action: "off", preset_mode: "frost", current_temperature: 18.3, temperature: 7 },
+  };
+  const c = card({ entity: id }, hass);
+  const m = c._model(c._zones()[0]);
+  assert.equal(m.on, true);
+  assert.equal(m.heating, false);
+  assert.doesNotMatch(html(c), /class="picture[^"]*\bactive\b/);
+  // An entity that says it heats is still believed.
+  hass.states[id] = { ...hass.states[id], attributes: { ...hass.states[id].attributes, hvac_action: "heating" } };
+  const c2 = card({ entity: id }, hass);
+  assert.equal(c2._model(c2._zones()[0]).heating, true);
 });

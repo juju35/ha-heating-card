@@ -639,9 +639,9 @@ export class HeatingCard extends HTMLElement {
       if (m.humidity == null && a.current_humidity != null) m.humidity = Number(a.current_humidity);
       m.valve = num(z.ent.valve);
       // `heating_from: temperature`: a thermostat that never says it heats (an Aqara W600 over Matter reads `idle` with
-      // the room 3 °C under its target) heats while its room is below its target, in heat mode.
+      // the room 3 °C under its target, others `off`) heats while its room is below its target, in heat mode.
       const guess = z.heating_from === "temperature" && m.on && !m.paused && m.cur != null && m.target != null && ["heat", "auto"].includes(m.mode);
-      const action = guess && (!a.hvac_action || a.hvac_action === "idle") ? (m.cur < m.target ? "heating" : "idle") : a.hvac_action;
+      const action = guess && (!a.hvac_action || a.hvac_action === "idle" || a.hvac_action === "off") ? (m.cur < m.target ? "heating" : "idle") : a.hvac_action;
       m.action = action;
       const variant = variantOf(this._hass, z.id, z.illustration);
       if (FIRES.has(variant)) m.stove = this._stoveModel(z, a, fmt);
@@ -649,17 +649,20 @@ export class HeatingCard extends HTMLElement {
       if (variant === "floor") m.floorTemp = fmt(z.ent.floor_temp) || (a.floor_temperature != null ? this._temp(Number(a.floor_temperature)) : null);
       const phase = m.stove?.phase;
       // Whether it heats right now: what the entity says it does, else a stove's phase, else whether its valve is open.
+      // `hvac_action: off` in heat mode (Versatile Thermostat with no heat demand, #75) means it does not heat: only a
+      // stove's phase or a boiler's burner, read from their own sensors, still say otherwise; never the mode alone.
+      const fromDevice = phase ? phase === "burning" || phase === "ignition" : m.boiler?.burner != null ? m.boiler.burner : null;
       m.heating =
         m.on &&
         (action && action !== "off"
           ? ["heating", "preheating"].includes(action)
-          : phase
-            ? phase === "burning" || phase === "ignition"
-            : m.boiler?.burner != null
-              ? m.boiler.burner
+          : action === "off"
+            ? fromDevice === true
+            : fromDevice != null
+              ? fromDevice
               : m.valve != null
-              ? m.valve > 0
-              : m.mode === "heat");
+                ? m.valve > 0
+                : m.mode === "heat");
       if (m.stove && !phase) m.stove.phase = !m.on ? "off" : m.heating ? "burning" : "standby";
       m.preset = m.on && a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : "";
       m.boost = presetKey(m.preset) === "boost";
