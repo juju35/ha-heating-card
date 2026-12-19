@@ -1342,3 +1342,22 @@ test("AC option names match whole words and prefer registry keys", async () => {
   assert.equal(switchInfo("switch.ac_mode_silencieux")[2], "quiet");
   assert.equal(switchInfo("switch.ac_quiet", "health_mode")[2], "health");
 });
+
+test("hvac_action off in heat mode does not heat: no flame, no heat waves (#75)", () => {
+  const hass = mockHass();
+  const id = "climate.salon_thermostat";
+  hass.states[id] = {
+    ...hass.states[id],
+    state: "heat",
+    attributes: { ...hass.states[id].attributes, hvac_action: "off", preset_mode: "frost", current_temperature: 18.3, temperature: 7 },
+  };
+  const c = card({ entity: id }, hass);
+  const m = c._model(c._zones()[0]);
+  assert.equal(m.on, true);
+  assert.equal(m.heating, false);
+  assert.doesNotMatch(html(c), /class="picture[^"]*\bactive\b/);
+  // An entity that says it heats is still believed.
+  hass.states[id] = { ...hass.states[id], attributes: { ...hass.states[id].attributes, hvac_action: "heating" } };
+  const c2 = card({ entity: id }, hass);
+  assert.equal(c2._model(c2._zones()[0]).heating, true);
+});

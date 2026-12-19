@@ -649,17 +649,20 @@ export class HeatingCard extends HTMLElement {
       if (variant === "floor") m.floorTemp = fmt(z.ent.floor_temp) || (a.floor_temperature != null ? this._temp(Number(a.floor_temperature)) : null);
       const phase = m.stove?.phase;
       // Whether it heats right now: what the entity says it does, else a stove's phase, else whether its valve is open.
+      // `hvac_action: off` in heat mode (Versatile Thermostat with no heat demand, #75) means it does not heat: only a
+      // stove's phase or a boiler's burner, read from their own sensors, still say otherwise; never the mode alone.
+      const fromDevice = phase ? phase === "burning" || phase === "ignition" : m.boiler?.burner != null ? m.boiler.burner : null;
       m.heating =
         m.on &&
         (action && action !== "off"
           ? ["heating", "preheating"].includes(action)
-          : phase
-            ? phase === "burning" || phase === "ignition"
-            : m.boiler?.burner != null
-              ? m.boiler.burner
+          : action === "off"
+            ? fromDevice === true
+            : fromDevice != null
+              ? fromDevice
               : m.valve != null
-              ? m.valve > 0
-              : m.mode === "heat");
+                ? m.valve > 0
+                : m.mode === "heat");
       if (m.stove && !phase) m.stove.phase = !m.on ? "off" : m.heating ? "burning" : "standby";
       m.preset = m.on && a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : "";
       m.boost = presetKey(m.preset) === "boost";
