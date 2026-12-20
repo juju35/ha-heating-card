@@ -72,6 +72,7 @@ export default {
   sw_health: "Salute",
   sw_fresh_air: "Aria fresca",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "Lampada UV",
   no_zone: "Nessun termostato di riscaldamento né radiatore a filo pilota trovato",
   not_found: "Entità non trovata",
   zoom_in: "Mostra la scheda completa",

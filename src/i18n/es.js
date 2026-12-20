@@ -72,6 +72,7 @@ export default {
   sw_health: "Salud",
   sw_fresh_air: "Aire fresco",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "Lámpara UV",
   no_zone: "No se encontró ningún termostato de calefacción ni radiador de hilo piloto",
   not_found: "Entidad no encontrada",
   zoom_in: "Mostrar la tarjeta completa",

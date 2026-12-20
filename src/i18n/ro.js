@@ -72,6 +72,7 @@ export default {
   sw_health: "Sănătate",
   sw_fresh_air: "Aer proaspăt",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "Lampă UV",
   no_zone: "Nu s-a găsit niciun termostat de încălzire sau calorifer cu fir pilot",
   not_found: "Entitate negăsită",
   zoom_in: "Afișează cardul complet",

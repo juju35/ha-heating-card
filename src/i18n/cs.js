@@ -72,6 +72,7 @@ export default {
   sw_health: "Zdraví",
   sw_fresh_air: "Čerstvý vzduch",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "UV lampa",
   no_zone: "Nebyl nalezen žádný termostat topení ani radiátor s pilotním vodičem",
   not_found: "Entita nebyla nalezena",
   zoom_in: "Zobrazit celou kartu",

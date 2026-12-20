@@ -72,6 +72,7 @@ export default {
   sw_health: "Gesundheit",
   sw_fresh_air: "Frischluft",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "UV-Lampe",
   no_zone: "Kein Heizungsthermostat und kein Steuerdraht-Heizkörper gefunden",
   not_found: "Entität nicht gefunden",
   zoom_in: "Ganze Karte anzeigen",

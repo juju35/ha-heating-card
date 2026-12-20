@@ -1321,6 +1321,29 @@ test("a Versatile Thermostat over an air conditioner shows its quiet and health 
   assert.match(x, /switch.pac_salon_mode_sante/);
 });
 
+test("an air conditioner's UV lamp reads UV lamp, not the indicator light", () => {
+  const hass = vtherm({ vtherm_over_climate: { underlying_entities: ["climate.pac_salon"] } });
+  const gree = (entity_id, translation_key, state = "off") => {
+    hass.states[entity_id] = { entity_id, state, attributes: { friendly_name: entity_id } };
+    hass.entities = { ...hass.entities, [entity_id]: { entity_id, device_id: "gree_salon", platform: "gree_custom", translation_key } };
+  };
+  gree("climate.pac_salon", null, "heat");
+  // gree_custom names it in the user's language: `lampe_uv` holds `lamp`, as the indicator light's patterns do.
+  gree("switch.pac_salon_lampe_uv", "uv_lamp", "on");
+  // Without a translation_key, from the entity ID alone.
+  gree("switch.pac_salon_uv", null);
+  // `uv_led` holds `led`, as the display's patterns do.
+  gree("switch.pac_salon_uv_led", null);
+  gree("switch.pac_salon_voyant", "light");
+  const h = html(card({ entity: "climate.salon_thermostat", language: "fr" }, hass));
+  assert.match(h, /data-entity="switch.pac_salon_lampe_uv" aria-pressed="true">(?:(?!<\/button>).)*?Lampe UV<\/button>/s);
+  assert.match(h, /data-entity="switch.pac_salon_uv"[^>]*>(?:(?!<\/button>).)*?Lampe UV<\/button>/s);
+  assert.match(h, /data-entity="switch.pac_salon_uv_led"[^>]*>(?:(?!<\/button>).)*?Lampe UV<\/button>/s);
+  assert.match(h, /data-entity="switch.pac_salon_voyant"[^>]*>(?:(?!<\/button>).)*?Voyant<\/button>/s);
+  const en = html(card({ entity: "climate.salon_thermostat", language: "en" }, hass));
+  assert.match(en, /data-entity="switch.pac_salon_lampe_uv"[^>]*>(?:(?!<\/button>).)*?UV lamp<\/button>/s);
+});
+
 test("VTherm options follow reassignment without registry changes and skip technical switches", () => {
   const id = "climate.salon_thermostat";
   const hass = vtherm();

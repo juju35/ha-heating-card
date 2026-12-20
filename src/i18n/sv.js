@@ -72,6 +72,7 @@ export default {
   sw_health: "Hälsa",
   sw_fresh_air: "Friskluft",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "UV-lampa",
   no_zone: "Ingen värmetermostat eller radiator med styrtråd hittades",
   not_found: "Entiteten hittades inte",
   zoom_in: "Visa hela kortet",

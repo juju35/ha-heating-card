@@ -72,6 +72,7 @@ export default {
   sw_health: "Sundhed",
   sw_fresh_air: "Frisk luft",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "UV-lampe",
   no_zone: "Ingen varmetermostat eller radiator med styreledning fundet",
   not_found: "Enhed ikke fundet",
   zoom_in: "Vis hele kortet",

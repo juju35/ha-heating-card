@@ -72,6 +72,7 @@ export default {
   sw_health: "Egészség",
   sw_fresh_air: "Friss levegő",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "UV-lámpa",
   no_zone: "Nem található fűtési termosztát vagy vezérlővezetékes radiátor",
   not_found: "Az entitás nem található",
   zoom_in: "A teljes kártya megjelenítése",
