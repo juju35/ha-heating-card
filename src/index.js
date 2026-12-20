@@ -9,6 +9,7 @@ import "./presets-pilot-wire.js";
 import "./feature-flags-timings.js";
 import "./discovery.js";
 import "./schedules.js";
+import "./fires.js";
 import "./illustrations.js";
 import "./illustrated-header.js";
 import "./styles.js";
