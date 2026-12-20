@@ -32,7 +32,7 @@ export const shots = [
   // A wood stove's fires, on a Sunday evening: the flue, the room and when it was lit, tonight's flue, the last 7 days'
   // fires and the chimney sweep, the season folded; then the season unfolded (its fires, hours, wood, last fires).
   ...twins("card-fires", { type: "heating-card", width: 380, config: WOOD_STOVE, now: FIRE_NOW }),
-  ...twins("card-fires-season", { type: "heating-card", width: 380, config: { ...WOOD_STOVE, collapsed: [] }, now: FIRE_NOW }),
+  ...twins("card-fires-season", { type: "heating-card", width: 380, config: { ...WOOD_STOVE, expanded: ["season"] }, now: FIRE_NOW }),
   // The other heat sources as zones: underfloor heating (floor temperature), a towel rail on Boost, a pellet boiler
   // burning (phases, hopper, flow and return), a gas boiler firing (flow, return, modulation, pressure) and an oil
   // boiler with its tank.

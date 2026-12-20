@@ -348,7 +348,7 @@ test("the editor writes zones from their sections and leaves defaults out", () =
   e._hass = mockHass();
   e._changed({
     stopPropagation() {},
-    detail: { value: { show_title: true, zone_0: { entity: "climate.chambre_vanne", illustration: "auto", pilot_wire: [] }, zone_1: { illustration: "auto" }, collapsed: ["schedule", "season"] } },
+    detail: { value: { show_title: true, zone_0: { entity: "climate.chambre_vanne", illustration: "auto", pilot_wire: [] }, zone_1: { illustration: "auto" }, collapsed: ["schedule"] } },
   });
   assert.deepEqual(JSON.parse(JSON.stringify(events.at(-1).detail.config)), { type: "custom:heating-card", zones: [{ entity: "climate.chambre_vanne" }] });
   // The illustrated header's options: on and automatic left out, the classic header and a forced theme written.
@@ -385,7 +385,7 @@ test("the mini card editor offers the full card options its unfolded view uses, 
   e.dispatchEvent = (ev) => events.push(ev);
   e.setConfig({ type: "custom:heating-mini-card" });
   e._hass = mockHass();
-  assert.deepEqual(plain(e._data().collapsed), ["schedule", "season"]);
+  assert.deepEqual(plain(e._data().collapsed), ["schedule"]);
   e._changed({ stopPropagation() {}, detail: { value: { ...e._data(), show_schedule: false, collapsed: [] } } });
   assert.deepEqual(plain(events.at(-1).detail.config), { type: "custom:heating-mini-card", show_schedule: false, collapsed: [] });
 });

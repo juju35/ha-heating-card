@@ -205,7 +205,6 @@ show_schedule: true
 show_fires: true
 collapsed:
   - schedule
-  - season
 illustration_theme: auto
 language: en
 ```
@@ -279,7 +278,8 @@ language: en
 | `wood_unit` | All | `kg` | YAML only. The unit of `wood_per_hour` (`kg`, `stere`, `logs`…) |
 | `price` | All | — | The price of a kWh, for the cost of the pilot wire radiators' energy today, in Home Assistant's currency (a decimal comma is fine: `"0,2516"`); without it, the energy shows alone. Both: on the mini card, the overview and the full card they unfold into |
 | `power_threshold` | All | `5` | YAML only. Power (W) above which a pilot wire radiator with a `power` sensor counts as heating |
-| `collapsed` | All | `[schedule, season]` | Sections folded at first: `stove`, `boiler`, `pilot_wire`, `schedule`, `season` (the fires' *This season*) (the mini card and the overview once unfolded) |
+| `collapsed` | All | `[schedule]` | Sections folded at first: `stove`, `boiler`, `pilot_wire`, `schedule` (the mini card and the overview once unfolded). The fires' *This season* is always folded at first: see `expanded` |
+| `expanded` | All | — | YAML only. Sections unfolded at first even when folded by default: `[season]` opens the fires' *This season* |
 | `illustration` | All | `true` | `false` keeps the classic header (round icon, title and status pill) instead of the illustrated one, the device then drawn next to the temperatures. Any other value is the zone's illustration (see [Zone options](#zone-options)) |
 | `illustration_theme` | All | `auto` | Colors of the illustrated header: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `zoom` | Mini, Overview | `true` | Detail button at the top right that unfolds the full card (a click elsewhere folds it back). The full card's options (`show_controls`, `show_sensors`, `show_pilot_wire`, `show_schedule`, `collapsed`…) set the unfolded view, and can be set on the mini card and the overview too, in YAML or in their visual editor |
@@ -461,7 +461,7 @@ A pellet stove as a zone: burning at power 3 of 5 (numbered buttons), its phases
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/card-stove.png" alt="pellet stove" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/card-stove-dark.png" alt="pellet stove, dark theme" width="400"> |
 
-A wood stove with no integration (a flue probe and the room's sensor, `illustration: stove`, `chimney_sweep: "2026-01-30"`): the fire lit at 17:40 with a good draught, the room 3.2 °C warmer since, tonight's flue, the 10 fires of the last 7 days, the chimney sweep due in 41 days and *This season* folded; then unfolded, with the wood burnt (`wood_per_hour: 0.0125`, `wood_unit: stere`) and the last fires.
+A wood stove with no integration (a flue probe and the room's sensor, `illustration: stove`, `chimney_sweep: "2026-01-30"`): the fire lit at 17:40 with a good draught, the room 3.2 °C warmer since, tonight's flue, the 10 fires of the last 7 days, the chimney sweep due in 41 days and *This season* folded; then unfolded (`expanded: [season]`), with the wood burnt (`wood_per_hour: 0.0125`, `wood_unit: stere`) and the last fires.
 
 | Light | Dark |
 |---|---|
@@ -604,7 +604,7 @@ zones:
 chimney_sweep: input_datetime.chimney_sweep
 ```
 
-A fire burns while the flue is above `fire_lit` (60 °C; 140 °F for a sensor in °F), else from the stove's state when its flue is unknown; it burns and heats the zone (*Burning · 2 h 14*). The card reads the recorder's statistics of the flue (and of the room): the 5-minute means and maxima of the last 7 days (the recorder keeps them 10 days) for tonight's curve, the week's fires and each fire's loads (the times the flue rose over `reload_below` again), and the hourly maxima since 1 September for the season's older fires. The times are Home Assistant's (its time zone, 12 or 24 hours as its profile says). The chimney sweep is due `sweep_every` months (12) after `chimney_sweep`; the bar is the time gone since. *This season* is folded with the other sections in `collapsed` (unfold it at first with `collapsed: [schedule]`).
+A fire burns while the flue is above `fire_lit` (60 °C; 140 °F for a sensor in °F), else from the stove's state when its flue is unknown; it burns and heats the zone (*Burning*, *Fire lit · 2 h 14* under its name). The card reads the recorder's statistics of the flue (and of the room): the 5-minute means and maxima of the last 7 days (the recorder keeps them 10 days) for tonight's curve, the week's fires and each fire's loads (the times the flue rose over `reload_below` again), and the hourly maxima since 1 September for the season's older fires. The times are Home Assistant's (its time zone, 12 or 24 hours as its profile says). The chimney sweep is due `sweep_every` months (12) after `chimney_sweep`; the bar is the time gone since. *This season* is folded at first whatever `collapsed` lists, so existing configurations keep it folded; `expanded: [season]` shows it unfolded (a click on its title folds or unfolds it too).
 
 ### Boilers, underfloor heating and towel rails
 

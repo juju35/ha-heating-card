@@ -238,7 +238,7 @@ test("the overview editor leaves defaults out and keeps an empty list of quick a
   e.setConfig({ type: "custom:heating-overview-card", zones: ["climate.salon_thermostat"] });
   e._changed({ stopPropagation() {}, detail: { value: { ...e._data(), show_controls: false, collapsed: [] } } });
   assert.deepEqual(plain(out), { type: "custom:heating-overview-card", zones: ["climate.salon_thermostat"], show_controls: false, collapsed: [] });
-  e._changed({ stopPropagation() {}, detail: { value: { ...e._data(), collapsed: ["schedule", "season"] } } });
+  e._changed({ stopPropagation() {}, detail: { value: { ...e._data(), collapsed: ["schedule"] } } });
   assert.equal(out.collapsed, undefined);
   // The unfolded full card's illustrated header: written as `illustration: false` and a forced theme.
   e._changed({ stopPropagation() {}, detail: { value: { ...e._data(), banner: false, illustration_theme: "day" } } });

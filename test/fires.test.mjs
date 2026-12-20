@@ -65,7 +65,7 @@ test("the chimney sweep is due a year (or sweep_every months) after the last one
 test("a wood stove shows the fire now, tonight's flue, the week's fires, the sweep and the season folded", async () => {
   const c = await card(WOOD);
   const t = text(c);
-  for (const s of ["Burning · 2 h 14", "Flue 245 °C good draught", "Room 21.5 °C +3.2 since lit", "Lit at 17:40", "Flue today", "17:00", "under 100 °C: reload", "Fires · 7 days 10 fires · 23 h", "Due in 41 days", "every year · Jan 30", "This season 38 fires · 96 h"]) {
+  for (const s of ["Fire lit · 2 h 14", "Flue 245 °C good draught", "Room 21.5 °C +3.2 since lit", "Lit at 17:40", "Flue today", "17:00", "under 100 °C: reload", "Fires · 7 days 10 fires · 23 h", "Due in 41 days", "every year · Jan 30", "This season 38 fires · 96 h"]) {
     assert.ok(t.includes(s), s);
   }
   // Under the illustrated header, the stove drawn: no hero repeating the room's temperature, no thermometer badge.
@@ -77,10 +77,21 @@ test("a wood stove shows the fire now, tonight's flue, the week's fires, the swe
 });
 
 test("the season unfolded: its fires, hours, wood burnt and the last two fires with their loads", async () => {
-  const c = await card({ ...WOOD, collapsed: [] });
+  const c = await card({ ...WOOD, expanded: ["season"] });
   const t = text(c);
   for (const s of ["Fires 38", "Hours 96 h", "Wood ≈ 1.2 stere", "Saturday 15:10 – 23:30 · 3 loads 8 h 20", "Friday 18:00 – 22:45 4 h 45"]) assert.ok(t.includes(s), s);
   assert.ok(!t.includes("Thursday"));
+});
+
+test("This season stays folded whatever collapsed lists, and expanded unfolds it", async () => {
+  for (const collapsed of [undefined, ["schedule"], []]) {
+    const c = await card({ ...WOOD, collapsed });
+    assert.ok(html(c).includes('data-section="season" aria-expanded="false"'), String(collapsed));
+  }
+  const open = await card({ ...WOOD, collapsed: ["schedule"], expanded: ["season"] });
+  assert.ok(html(open).includes('data-section="season" aria-expanded="true"'));
+  // The status pill keeps « Burning »; the time burnt is the subtitle's.
+  assert.ok(/class="stt">Burning</.test(html(open)));
 });
 
 test("a cold flue: the fire is out, the last one shown instead of when it was lit", async () => {
@@ -100,7 +111,7 @@ test("a °F flue probe burns over 140 °F and asks for a log under 212 °F", asy
 });
 
 test("names and units given by the user are escaped, and show_fires: false leaves the fires out", async () => {
-  const c = await card({ ...WOOD, zones: [{ ...WOOD.zones[0], name: "<b>Den</b>" }], wood_unit: "<i>kg</i>", collapsed: [] });
+  const c = await card({ ...WOOD, zones: [{ ...WOOD.zones[0], name: "<b>Den</b>" }], wood_unit: "<i>kg</i>", expanded: ["season"] });
   assert.ok(!html(c).includes("<b>Den</b>"));
   assert.ok(!html(c).includes("<i>kg</i>"));
   assert.ok(html(c).includes("&lt;i&gt;kg&lt;/i&gt;"));
