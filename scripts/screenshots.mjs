@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { areas, devices, energyToday, entities, floors, NOW, states, weeks } from "./mock-states.mjs";
+import { areas, devices, energyToday, entities, FIRE_NOW, fireStatistics, floors, NOW, states, weeks } from "./mock-states.mjs";
 import { unchanged } from "./pixels.mjs";
 import { gifs, shots } from "./screenshot-list.mjs";
 
@@ -64,11 +64,19 @@ const pageHtml = (theme, width) => `<!doctype html><html><head><meta charset="ut
          font-family: Roboto, "Segoe UI", Helvetica, Arial, sans-serif; width: ${width}px; }
 </style></head><body><div id="root"></div></body></html>`;
 
+// The wood stove's statistics, for the captures taken at FIRE_NOW: every 5-minute row of the last 8 days and every
+// hourly row since 1 September; the page's recorder answers the rows from the start it is asked for.
+const fireStart = Date.parse(FIRE_NOW);
+const fireRows = {
+  "5minute": fireStatistics({ period: "5minute", start_time: new Date(fireStart - 8 * 86400000).toISOString(), statistic_ids: ["sensor.poele_bois_fumees", "sensor.poele_bois_piece"] }),
+  hour: fireStatistics({ period: "hour", start_time: "2026-09-01T00:00:00Z", statistic_ids: ["sensor.poele_bois_fumees"] }),
+};
+
 // Opens a card on a fresh page (its script declares top-level names, which cannot be evaluated twice in one page) at
 // the fixed moment NOW, in UTC, and mounts it with the mock hass; `overrides` patch the mock states for this capture.
-async function openCard(browser, { file, type, config, theme, width, overrides }) {
+async function openCard(browser, { file, type, config, theme, width, overrides, now }) {
   const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 1000, height: 2000 }, timezoneId: "UTC", locale: "en-GB" });
-  await page.clock.setFixedTime(new Date(NOW));
+  await page.clock.setFixedTime(new Date(now || NOW));
   page.on("pageerror", (err) => {
     console.error(`pageerror (${file}): ${err.message}`);
     pageErrors.push(`${file}: ${err.message}`);
@@ -77,7 +85,7 @@ async function openCard(browser, { file, type, config, theme, width, overrides }
   await page.addScriptTag({ content: HA_CARD });
   await page.addScriptTag({ content: cardJs });
   await page.evaluate(
-    ({ type, config, states, entities, devices, areas, floors, weeks, energyToday, overrides, theme }) => {
+    ({ type, config, states, entities, devices, areas, floors, weeks, energyToday, overrides, theme, fireRows }) => {
       for (const [id, o] of Object.entries(overrides || {})) {
         const { state, ...attrs } = o;
         states[id] = { ...states[id], ...(state != null ? { state } : {}), attributes: { ...states[id].attributes, ...attrs } };
@@ -85,13 +93,17 @@ async function openCard(browser, { file, type, config, theme, width, overrides }
       const el = document.createElement(type);
       el.setConfig({ type: `custom:${type}`, ...config });
       el.hass = {
-        states, entities, devices, areas, floors, language: "en", locale: { language: "en" }, config: { unit_system: { temperature: "°C" } },
+        states, entities, devices, areas, floors, language: "en", locale: { language: "en", time_format: "24" }, config: { unit_system: { temperature: "°C" } },
         themes: { darkMode: theme === "dark" }, callService: async () => {},
         // A power sensor's state as Home Assistant formats it ("1,450 W").
         formatEntityState: (st) => (st.attributes.device_class === "power" ? `${Number(st.state).toLocaleString("en-GB")} ${st.attributes.unit_of_measurement}` : undefined),
         // The recorder's statistics for the radiators' energy today (the meter's last 5-minute state is its state now).
         callWS: async (msg) => {
           if (msg.type === "recorder/statistic_during_period") return { change: energyToday[msg.statistic_id] ?? null };
+          if (msg.type === "recorder/statistics_during_period" && fireRows[msg.period]) {
+            const from = Date.parse(msg.start_time);
+            return Object.fromEntries(msg.statistic_ids.map((id) => [id, (fireRows[msg.period][id] || []).filter((r) => r.start >= from)]));
+          }
           if (msg.type === "recorder/statistics_during_period") {
             const st = states[msg.statistic_ids[0]];
             return { [st.entity_id]: [{ state: Number(st.state) / (st.attributes.unit_of_measurement === "Wh" ? 1000 : 1) }] };
@@ -101,7 +113,7 @@ async function openCard(browser, { file, type, config, theme, width, overrides }
       };
       document.getElementById("root").appendChild(el);
     },
-    { type, config, states, entities, devices, areas, floors, weeks, energyToday, overrides, theme },
+    { type, config, states, entities, devices, areas, floors, weeks, energyToday, overrides, theme, fireRows: now ? fireRows : {} },
   );
   return page;
 }

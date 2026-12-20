@@ -51,6 +51,7 @@ The cards work on top of the integrations you already use: any `climate` entity 
 - The fan mode, swing mode and target humidity of the thermostats that have them, as dropdowns
 - **Pilot wire** radiators: one row of orders per radiator (`select` or `switch` relay), each order in its color (*−1* / *−2* stay on the icon-only buttons of comfort −1 / −2); the radiator glows on comfort and breathes on eco
 - **Stove** (pellet or wood stove, insert): drawn with its fire behind the glass (flames while it burns, embers glowing on standby), its **phase** on a line (*Off → Ignition → Burning → Cooling down*, *Standby*, or the alarm in red), its **power level** as numbered buttons (a `number` of its device), the **pellets** left as a bar (*Low pellets* alert at 10 % or below, or from its reserve sensor), and its flue gas, fan and ignitions as tiles; an alarm of the stove is an alert chip. Found from the integration and the device (Palazzetti, Fumis, Edilkamin, MCZ Maestro, Rika Firenet, Duepi EVO…) or its name, or set `illustration: stove`
+- **Fireplace and wood stove sessions**: from a flue probe, the fire now (the flue in the stove's color, *good draught* or *reload* under 100 °C, the room's rise since it was lit, the time it was lit), tonight's flue curve with its reload mark (*under 100 °C: reload*), the fires of the last 7 days as bars (today's in full color), the **chimney sweep** count-down and, folded, *This season* (fires, hours, wood burnt, the last fires and their loads). A fire burns while the flue is above 60 °C (`fire_lit`), else the stove's own state; °F probes get °F thresholds. A stove without a thermostat is a zone of its sensors with `illustration: stove`
 - **Weekly schedule**: the week of a `schedule` helper or of a Scheduler component schedule (its slots shaded by the temperature they set, those that turn the heating off left out) as seven rows of time slots, today highlighted with a pulsing "now" line, and its state (*On until 22:00*)
 - Valve opening, battery, humidity, outdoor temperature and power chips; *Window open* and *Low battery* (15 % or less) alerts; *Low battery* and *Device offline* for the zone's other devices too — a tado° zone's radiator valves and wall thermostat (a battery binary sensor on, a connectivity sensor off, or all their entities unavailable), named in the chip (*Low battery · Radiator valve*, or *Low battery · 2 devices* with the names in the tooltip) and counted in the overview; the thermostat's other switches (child lock, window detection…) as option toggles — for a Versatile Thermostat over an air conditioner, those of the air conditioner (a Gree's *Quiet*, *Health*, *Fresh air*, *X-Fan* and panel light)
 - **Boilers**: a **gas boiler** (its burner's blue flame while it fires), an **oil boiler** or diesel heater (its flame and the gauge of its tank) and a **pellet boiler** (its fire and its hopper, its phases as a stove's), with their flow and return temperatures, the burner's modulation, the water pressure (*Low pressure* alert under 0.8 bar) and the fuel left (*Low fuel* alert at 15 % or below), in a *Boiler* section folded with `collapsed: [boiler]`
@@ -201,8 +202,10 @@ show_sensors: true
 show_alerts: true
 show_pilot_wire: true
 show_schedule: true
+show_fires: true
 collapsed:
   - schedule
+  - season
 illustration_theme: auto
 language: en
 ```
@@ -267,9 +270,16 @@ language: en
 | `show_alerts` | All | `true` | *Window open* and *Low battery* alerts (and *Device offline* on the overview) |
 | `show_pilot_wire` | All | `true` | Pilot wire section; on the overview, the pilot wire orders and energy today of the summary and of the tiles |
 | `show_schedule` | All | `true` | Weekly schedule section; on the overview, the schedule state of the tiles |
+| `show_fires` | All | `true` | A stove's or a fireplace's fires (with a flue sensor): the fire now, tonight's flue, the last 7 days, the chimney sweep and *This season* |
+| `fire_lit` | All | `60` | YAML only. Flue temperature (°C, read in °F for a °F sensor) above which a fire burns |
+| `reload_below` | All | `100` | YAML only. Flue temperature (°C) under which a wood fire wants a log (*reload*, and the mark under the curve); a pellet stove (with a pellets sensor) has none |
+| `chimney_sweep` | All | — | The last chimney sweep: a date (`"2026-01-30"`) or an entity (`input_datetime` with a date, a date sensor); the count-down turns orange within 30 days, red once overdue |
+| `sweep_every` | All | `12` | YAML only. Months between two chimney sweeps |
+| `wood_per_hour` | All | — | YAML only. Wood burnt per hour of fire, for *This season*'s estimate, in `wood_unit` |
+| `wood_unit` | All | `kg` | YAML only. The unit of `wood_per_hour` (`kg`, `stere`, `logs`…) |
 | `price` | All | — | The price of a kWh, for the cost of the pilot wire radiators' energy today, in Home Assistant's currency (a decimal comma is fine: `"0,2516"`); without it, the energy shows alone. Both: on the mini card, the overview and the full card they unfold into |
 | `power_threshold` | All | `5` | YAML only. Power (W) above which a pilot wire radiator with a `power` sensor counts as heating |
-| `collapsed` | All | `[schedule]` | Sections folded at first: `stove`, `boiler`, `pilot_wire`, `schedule` (the mini card and the overview once unfolded) |
+| `collapsed` | All | `[schedule, season]` | Sections folded at first: `stove`, `boiler`, `pilot_wire`, `schedule`, `season` (the fires' *This season*) (the mini card and the overview once unfolded) |
 | `illustration` | All | `true` | `false` keeps the classic header (round icon, title and status pill) instead of the illustrated one, the device then drawn next to the temperatures. Any other value is the zone's illustration (see [Zone options](#zone-options)) |
 | `illustration_theme` | All | `auto` | Colors of the illustrated header: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `zoom` | Mini, Overview | `true` | Detail button at the top right that unfolds the full card (a click elsewhere folds it back). The full card's options (`show_controls`, `show_sensors`, `show_pilot_wire`, `show_schedule`, `collapsed`…) set the unfolded view, and can be set on the mini card and the overview too, in YAML or in their visual editor |
@@ -451,6 +461,13 @@ A pellet stove as a zone: burning at power 3 of 5 (numbered buttons), its phases
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/card-stove.png" alt="pellet stove" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/card-stove-dark.png" alt="pellet stove, dark theme" width="400"> |
 
+A wood stove with no integration (a flue probe and the room's sensor, `illustration: stove`, `chimney_sweep: "2026-01-30"`): the fire lit at 17:40 with a good draught, the room 3.2 °C warmer since, tonight's flue, the 10 fires of the last 7 days, the chimney sweep due in 41 days and *This season* folded; then unfolded, with the wood burnt (`wood_per_hour: 0.0125`, `wood_unit: stere`) and the last fires.
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/card-fires.png" alt="wood stove fires" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/card-fires-dark.png" alt="wood stove fires, dark theme" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/card-fires-season.png" alt="wood stove season unfolded" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/card-fires-season-dark.png" alt="wood stove season unfolded, dark theme" width="400"> |
+
 Underfloor heating: its floor temperature as a chip.
 
 | Light | Dark |
@@ -571,6 +588,23 @@ The sensors of a thermostat's device are found through the entity registry, by t
 ### Stoves
 
 A thermostat is drawn as a stove when its integration, device or name says so (Palazzetti, Fumis, Edilkamin, MCZ Maestro, Rika Firenet, Duepi EVO, Ecoforest, Extraflame, Micronova Agua IOT, Klover; *stove*, *poêle*, *pellet*, *Ofen*, *estufa*, *stufa*…), or with `illustration: stove`. On its device the card reads: its status (a text sensor, else the entity's `burner_status`), mapped in any language to *Off*, *Ignition*, *Burning*, *Cooling down*, *Standby* or *Alarm*; its power level (a `number`, set with `number.set_value`; else the `power_level` attribute, shown only); the pellets (a sensor in %, or in kg shown as a tile; a reserve `binary_sensor`); the flue gas temperature (a *flame temperature* sensor, else the `flu_gas_temp` attribute); the room fan (a `number`, `fan` or `select`, else the fan-only `climate` entities of its device, one per duct, set as buttons with `climate.set_fan_mode`); an alarm sensor (any state but *none*); the ignitions counted. A stove heats when its `hvac_action` says so, else while it burns or ignites. Ecoforest stoves have no `climate` entity: give the zone its sensors with `temperature` and `entities`. The section is folded with `collapsed: [stove]`.
+
+### Fires
+
+A stove or a fireplace with a flue sensor (the stove's *flue gas* sensor, or `entities: { flue_gas: … }`) shows its fires. A wood stove or an open fireplace with no integration is a zone of its sensors drawn as a stove:
+
+```yaml
+type: custom:heating-card
+zones:
+  - name: Wood stove
+    illustration: stove
+    temperature: sensor.den_temperature
+    entities:
+      flue_gas: sensor.stove_flue_temperature
+chimney_sweep: input_datetime.chimney_sweep
+```
+
+A fire burns while the flue is above `fire_lit` (60 °C; 140 °F for a sensor in °F), else from the stove's state when its flue is unknown; it burns and heats the zone (*Burning · 2 h 14*). The card reads the recorder's statistics of the flue (and of the room): the 5-minute means and maxima of the last 7 days (the recorder keeps them 10 days) for tonight's curve, the week's fires and each fire's loads (the times the flue rose over `reload_below` again), and the hourly maxima since 1 September for the season's older fires. The times are Home Assistant's (its time zone, 12 or 24 hours as its profile says). The chimney sweep is due `sweep_every` months (12) after `chimney_sweep`; the bar is the time gone since. *This season* is folded with the other sections in `collapsed` (unfold it at first with `collapsed: [schedule]`).
 
 ### Boilers, underfloor heating and towel rails
 
