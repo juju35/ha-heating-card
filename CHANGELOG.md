@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.2 - 2026-12-20
+
+### Fixes
+- A thermostat that is on but reports `hvac_action: off` (for example a Versatile Thermostat at its setpoint) now reads *Idle* instead of *Off*; *Off* is kept for a thermostat whose mode is off. In French, *Idle* now reads *Au repos* rather than *En veille*, as on the Scheduler Card (#77).
+
 ## 1.17.1 - 2026-12-19
 
 ### Fixes

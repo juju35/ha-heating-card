@@ -1090,6 +1090,7 @@ test("heating_from: temperature — a thermostat stuck on idle heats while its r
   // Off stays off; an entity that does say it heats is believed.
   set({ hvac_action: "off", current_temperature: 18, temperature: 22 }, "off");
   assert.equal(model(zone).heating, false);
+  assert.equal(model(zone).status, "Off", "hvac_mode off still reads Off (#77)");
   set({ hvac_action: "heating", current_temperature: 23, temperature: 22 });
   assert.equal(model(zone).heating, true);
 });
@@ -1361,6 +1362,8 @@ test("hvac_action off in heat mode does not heat: no flame, no heat waves (#75)"
   const m = c._model(c._zones()[0]);
   assert.equal(m.on, true);
   assert.equal(m.heating, false);
+  // On but resting: *Idle*, not *Off* (#77).
+  assert.equal(m.status, "Idle");
   assert.doesNotMatch(html(c), /class="picture[^"]*\bactive\b/);
   // An entity that says it heats is still believed.
   hass.states[id] = { ...hass.states[id], attributes: { ...hass.states[id].attributes, hvac_action: "heating" } };
