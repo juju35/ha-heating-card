@@ -97,6 +97,7 @@ export default {
   fire_flue: "Καυσαέρια",
   fire_room: "Δωμάτιο",
   fire_lit_at: "Άναψε στις",
+  fire_lit_for: "Φωτιά αναμμένη · {time}",
   fire_last: "Τελευταία φωτιά",
   fire_warmed: "{t} από το άναμμα",
   fire_good: "καλός ελκυσμός",

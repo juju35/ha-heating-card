@@ -97,6 +97,7 @@ export default {
   fire_flue: "Fumées",
   fire_room: "Pièce",
   fire_lit_at: "Allumé à",
+  fire_lit_for: "Feu allumé · {time}",
   fire_last: "Dernier feu",
   fire_warmed: "{t} depuis l’allumage",
   fire_good: "bon tirage",

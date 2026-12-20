@@ -97,6 +97,7 @@ export default {
   fire_flue: "Димни газове",
   fire_room: "Стая",
   fire_lit_at: "Запален в",
+  fire_lit_for: "Огънят гори · {time}",
   fire_last: "Последен огън",
   fire_warmed: "{t} от запалването",
   fire_good: "добра тяга",

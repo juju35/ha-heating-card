@@ -23,7 +23,7 @@ export const languageField = (tr) => ({
 // The sections folded at first (`collapsed`), on every card: the mini card and the overview unfold into the full card.
 export const collapsedField = (tr) => ({
   name: "collapsed",
-  selector: { select: { multiple: true, mode: "list", options: [["stove", "sec_stove"], ["boiler", "sec_boiler"], ["pilot_wire", "pilot_wire"], ["schedule", "schedule"], ["season", "sec_season"]].map(([value, k]) => ({ value, label: tr(k) })) } },
+  selector: { select: { multiple: true, mode: "list", options: [["stove", "sec_stove"], ["boiler", "sec_boiler"], ["pilot_wire", "pilot_wire"], ["schedule", "schedule"]].map(([value, k]) => ({ value, label: tr(k) })) } },
 });
 
 // The illustrated header (`illustration: false` in YAML for the classic one) and its day / night colors: the full card,

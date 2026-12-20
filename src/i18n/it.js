@@ -97,6 +97,7 @@ export default {
   fire_flue: "Fumi",
   fire_room: "Stanza",
   fire_lit_at: "Acceso alle",
+  fire_lit_for: "Fuoco acceso · {time}",
   fire_last: "Ultimo fuoco",
   fire_warmed: "{t} dall’accensione",
   fire_good: "buon tiraggio",

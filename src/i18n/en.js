@@ -97,6 +97,7 @@ export default {
   fire_flue: "Flue",
   fire_room: "Room",
   fire_lit_at: "Lit at",
+  fire_lit_for: "Fire lit · {time}",
   fire_last: "Last fire",
   fire_warmed: "{t} since lit",
   fire_good: "good draught",

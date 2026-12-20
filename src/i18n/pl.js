@@ -97,6 +97,7 @@ export default {
   fire_flue: "Spaliny",
   fire_room: "Pokój",
   fire_lit_at: "Rozpalono o",
+  fire_lit_for: "Rozpalone · {time}",
   fire_last: "Ostatnie palenie",
   fire_warmed: "{t} od rozpalenia",
   fire_good: "dobry ciąg",

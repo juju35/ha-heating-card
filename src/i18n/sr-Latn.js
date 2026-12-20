@@ -97,6 +97,7 @@ export default {
   fire_flue: "Dimni gasovi",
   fire_room: "Soba",
   fire_lit_at: "Upaljeno u",
+  fire_lit_for: "Vatra upaljena · {time}",
   fire_last: "Poslednja vatra",
   fire_warmed: "{t} od paljenja",
   fire_good: "dobra promaja",

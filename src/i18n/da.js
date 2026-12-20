@@ -97,6 +97,7 @@ export default {
   fire_flue: "Røggas",
   fire_room: "Rum",
   fire_lit_at: "Tændt kl.",
+  fire_lit_for: "Ild tændt · {time}",
   fire_last: "Seneste ild",
   fire_warmed: "{t} siden optænding",
   fire_good: "brænder godt",

@@ -97,6 +97,7 @@ export default {
   fire_flue: "Rookgas",
   fire_room: "Kamer",
   fire_lit_at: "Aangestoken om",
+  fire_lit_for: "Vuur aan · {time}",
   fire_last: "Laatste vuur",
   fire_warmed: "{t} sinds het aansteken",
   fire_good: "brandt goed",

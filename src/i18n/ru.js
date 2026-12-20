@@ -97,6 +97,7 @@ export default {
   fire_flue: "Дымовые газы",
   fire_room: "Комната",
   fire_lit_at: "Растоплено в",
+  fire_lit_for: "Растоплено · {time}",
   fire_last: "Последняя растопка",
   fire_warmed: "{t} с растопки",
   fire_good: "хорошая тяга",

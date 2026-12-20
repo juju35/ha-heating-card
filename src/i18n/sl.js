@@ -97,6 +97,7 @@ export default {
   fire_flue: "Dimni plini",
   fire_room: "Prostor",
   fire_lit_at: "Zakurjeno ob",
+  fire_lit_for: "Zakurjeno · {time}",
   fire_last: "Zadnje kurjenje",
   fire_warmed: "{t} od zakurjenja",
   fire_good: "dober vlek",

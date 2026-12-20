@@ -97,6 +97,7 @@ export default {
   fire_flue: "Spaliny",
   fire_room: "Místnost",
   fire_lit_at: "Zatopeno v",
+  fire_lit_for: "Zatopeno · {time}",
   fire_last: "Poslední topení",
   fire_warmed: "{t} od zatopení",
   fire_good: "dobrý tah",

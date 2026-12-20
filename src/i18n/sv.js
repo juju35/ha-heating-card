@@ -97,6 +97,7 @@ export default {
   fire_flue: "Rökgas",
   fire_room: "Rum",
   fire_lit_at: "Tänd kl.",
+  fire_lit_for: "Eld tänd · {time}",
   fire_last: "Senaste eldning",
   fire_warmed: "{t} sedan tändning",
   fire_good: "brinner bra",

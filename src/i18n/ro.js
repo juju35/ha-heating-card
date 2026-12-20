@@ -97,6 +97,7 @@ export default {
   fire_flue: "Gaze arse",
   fire_room: "Cameră",
   fire_lit_at: "Aprins la",
+  fire_lit_for: "Foc aprins · {time}",
   fire_last: "Ultimul foc",
   fire_warmed: "{t} de la aprindere",
   fire_good: "tiraj bun",

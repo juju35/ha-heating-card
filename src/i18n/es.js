@@ -97,6 +97,7 @@ export default {
   fire_flue: "Humos",
   fire_room: "Estancia",
   fire_lit_at: "Encendido a las",
+  fire_lit_for: "Fuego encendido · {time}",
   fire_last: "Último fuego",
   fire_warmed: "{t} desde el encendido",
   fire_good: "buen tiro",

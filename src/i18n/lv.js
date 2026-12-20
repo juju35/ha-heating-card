@@ -97,6 +97,7 @@ export default {
   fire_flue: "Dūmgāzes",
   fire_room: "Telpa",
   fire_lit_at: "Iekurts",
+  fire_lit_for: "Iekurts · {time}",
   fire_last: "Pēdējā kurināšana",
   fire_warmed: "{t} kopš iekuršanas",
   fire_good: "laba vilkme",

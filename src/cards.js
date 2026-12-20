@@ -18,7 +18,9 @@ const underlyingClimates = (h, id) => {
   return ids ? listOf(ids).filter((e) => typeof e === "string" && e.startsWith("climate.")) : [];
 };
 
-export const DEFAULT_COLLAPSED = ["schedule", "season"];
+export const DEFAULT_COLLAPSED = ["schedule"];
+// Sections folded at first whatever `collapsed` lists (an existing configuration keeps them folded); `expanded` unfolds them.
+export const ALWAYS_COLLAPSED = ["season"];
 // The durations a timed preset offers by default (#62), in minutes: `timed_preset_durations` replaces them.
 export const TIMED_DURATIONS = [15, 30, 60, 120, 180];
 export const DIALOG_TAGS = new Set(["HA-MORE-INFO-DIALOG", "HA-DIALOG", "DIALOG"]);
@@ -732,10 +734,10 @@ export class HeatingCard extends HTMLElement {
         m.on = m.heating;
         m.color = m.heating ? HEAT : IDLE;
         m.status = this._t(m.heating ? "ph_burning" : "ph_off");
-        // Burning for how long, from the fire's statistics (the section's figures, computed once).
+        // Burning for how long, from the fire's statistics (the section's figures, computed once), under the name.
         if (c.show_fires !== false && m.online) {
           m.fire = this._fireModel(m);
-          if (m.heating && m.fire.litAt != null) m.status = `${m.status} · ${this._burnt(m.fire.now - m.fire.litAt)}`;
+          if (m.heating && m.fire.litAt != null) m.fireSub = this._t("fire_lit_for", { time: this._burnt(m.fire.now - m.fire.litAt) });
         }
       }
     } else {
@@ -1313,7 +1315,7 @@ export class HeatingCard extends HTMLElement {
     const z0 = zones[0];
     const place = [z0.name, areaName(this._hass, z0.id || z0.pilots[0])].find((x) => x && x !== title) || "";
     const banner = this._illustrated();
-    const sub = zones.length === 1 ? [c.title || c.name ? place : "", m.radiatorHeat ? m.thermoStatus : "", m.presetText].filter(Boolean).join(" · ") : summary.sub;
+    const sub = zones.length === 1 ? [c.title || c.name ? place : "", m.radiatorHeat ? m.thermoStatus : "", m.presetText, m.fireSub].filter(Boolean).join(" · ") : summary.sub;
     return (
       `${this._styles(m.color, FULL_STYLE)}<ha-card${this._timer ? ' class="dialog-open"' : ""}>` +
       this._header(title, sub, summary, m) +
@@ -1564,8 +1566,9 @@ export class HeatingCard extends HTMLElement {
 
   _isCollapsed(key) {
     if (this._toggled?.has(key)) return this._toggled.get(key);
-    const c = this._config.collapsed ?? DEFAULT_COLLAPSED;
-    return (Array.isArray(c) ? c : [c]).includes(key);
+    const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+    if (list(this._config.expanded).includes(key)) return false;
+    return ALWAYS_COLLAPSED.includes(key) || list(this._config.collapsed ?? DEFAULT_COLLAPSED).includes(key);
   }
 
   _sectionTitle(key, icon, label) {
@@ -2414,7 +2417,7 @@ export class HeatingMiniCard extends HeatingCard {
     }
     return (
       `${this._styles(m.color, MINI_STYLE)}<ha-card class="mini${this._timer ? " dialog-open" : ""}">` +
-      this._header(c.title || c.name || z.name, this._illustrated() ? m.presetText : "", summary, m) +
+      this._header(c.title || c.name || z.name, this._illustrated() ? [m.presetText, m.fireSub].filter(Boolean).join(" · ") : "", summary, m) +
       `<div class="content">${this._illustrated() ? "" : this._picture(m)}<div class="info">${lines.join("")}${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}</div>` +
       `${btns.length ? `<div class="mcontrols">${btns.join("")}</div>` : ""}</div>${this._timerHtml()}</ha-card>`
     );

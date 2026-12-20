@@ -97,6 +97,7 @@ export default {
   fire_flue: "Abgas",
   fire_room: "Raum",
   fire_lit_at: "Angezündet um",
+  fire_lit_for: "Feuer an · {time}",
   fire_last: "Letztes Feuer",
   fire_warmed: "{t} seit dem Anzünden",
   fire_good: "brennt gut",

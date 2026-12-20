@@ -97,6 +97,7 @@ export default {
   fire_flue: "Füstgáz",
   fire_room: "Helyiség",
   fire_lit_at: "Begyújtva",
+  fire_lit_for: "Begyújtva · {time}",
   fire_last: "Utolsó begyújtás",
   fire_warmed: "{t} a begyújtás óta",
   fire_good: "jól ég",
