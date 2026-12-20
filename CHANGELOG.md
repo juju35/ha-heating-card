@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.19.0 - 2026-12-20
+
+### Features
+- External regulation (#81): `target_entity` (an input_number or a number) is the zone's comfort target, shown and set by − / + instead of the thermostat's technical setpoint; `heating_entity` gives the zone's heat demand; `hide_controls` (`power`, `modes`, `presets`, `target`, `timer`, `options`, `schedule`, for a zone or the whole card) hides the controls a regulation drives; `info` adds more readings as chips. Target, demand and hidden controls in the visual editor, 22 languages.
+
+### Fixes
+- An air conditioner's UV lamp (the `gree_custom` integration's `uv_lamp` switch, `switch.…_lampe_uv` in French) now reads *UV lamp* with a tube icon in *Options*, instead of *Light* (*Voyant* in French): its entity ID holds `lamp`, which the indicator light's patterns matched first. It is found by its `translation_key`, else by `uv` in the entity ID (`…_uv_led` too, no longer read as the display); the indicator light is unchanged (#82).
+
 ## 1.18.1 - 2026-12-20
 
 ### Fixes

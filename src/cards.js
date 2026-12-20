@@ -13,6 +13,20 @@ import { BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, textWidth } from "./s
 import { listOf } from "./overview-card.js";
 import { STRINGS } from "./i18n/strings.js";
 
+// A heat demand on (`heating_entity`): a binary sensor or a switch on, a sensor reading heating / true / 1.
+const DEMAND_ON = ["on", "heating", "heat", "true", "1", "yes", "open"];
+// An `info` chip's icon, from its entity's device class.
+const infoIcon = (st) => {
+  const dc = st.attributes?.device_class;
+  if (dc === "temperature") return "thermometer";
+  if (dc === "humidity" || dc === "moisture") return "humidity";
+  if (dc === "battery") return "battery";
+  if (dc === "power" || dc === "energy") return "flash";
+  if (dc === "connectivity") return "monitor";
+  if (st.entity_id.startsWith("climate.")) return "radiator";
+  return "gauge";
+};
+
 const underlyingClimates = (h, id) => {
   const ids = h.states[id]?.attributes?.vtherm_over_climate?.underlying_entities;
   return ids ? listOf(ids).filter((e) => typeof e === "string" && e.startsWith("climate.")) : [];
@@ -512,7 +526,7 @@ export class HeatingCard extends HTMLElement {
 
   // Every entity the card shows, for the render signature.
   _ids(zones) {
-    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || [])]).filter(Boolean);
+    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || []), z.target_entity, z.heating_entity, ...listOf(z.info).map((x) => (typeof x === "object" ? x.entity : x))]).filter(Boolean);
   }
 
   // ── Render loop: only when something shown changed (Home Assistant replaces a state object when it changes) ──
@@ -615,6 +629,24 @@ export class HeatingCard extends HTMLElement {
     return { low: Number(a.target_temp_low), high: Number(a.target_temp_high) };
   }
 
+  // A control hidden by `hide_controls` (the card's or the zone's): power, modes, presets, target, timer, options,
+  // schedule — those an external regulation drives.
+  _hidden(z, key) {
+    return listOf(this._config.hide_controls).includes(key) || listOf(z?.hide_controls).includes(key);
+  }
+
+  // The zone's comfort target from `target_entity` (an input_number or a number): its value (or the one being sent),
+  // its bounds and its step; null without one, or while it does not read.
+  _extTarget(z) {
+    const st = z.target_entity ? this._st(z.target_entity) : null;
+    const v = numOf(st);
+    if (v == null) return null;
+    const a = st.attributes;
+    const p = this._pending;
+    const value = p?.entity === z.target_entity && p.data.temperature != null ? p.data.temperature : v;
+    return { entity: z.target_entity, value, min: Number(a.min ?? 7), max: Number(a.max ?? 35), step: Number(a.step) || (this._unit() === "°F" ? 1 : 0.5) };
+  }
+
   _model(z) {
     const m = { z, chips: [], online: true };
     const c = this._config;
@@ -636,8 +668,12 @@ export class HeatingCard extends HTMLElement {
       // its own, so the zone keeps its target and preset and reads *Paused*, as an idle zone, not *Off*.
       m.paused = m.online && st.state === "off" && autoStopped(a);
       m.on = m.online && (st.state !== "off" || m.paused);
-      m.range = this._range(st);
-      m.target = m.range ? null : this._target(st);
+      // An external regulation (#81): the comfort target read from (and set on) a helper, never the thermostat's own
+      // technical setpoint (a valve opened at 30 °C, closed at 7 °C).
+      const ext = this._extTarget(z);
+      m.extTarget = ext;
+      m.range = ext ? null : this._range(st);
+      m.target = ext ? ext.value : m.range ? null : this._target(st);
       // The room temperature: the sensor set by hand while it reads, else the thermostat's, else the one found.
       m.cur = (z.ownTemp ? num(z.ent.indoor_temp) : null) ?? (a.current_temperature != null ? Number(a.current_temperature) : num(z.ent.indoor_temp));
       if (m.humidity == null && a.current_humidity != null) m.humidity = Number(a.current_humidity);
@@ -667,6 +703,10 @@ export class HeatingCard extends HTMLElement {
               : m.valve != null
                 ? m.valve > 0
                 : m.mode === "heat");
+      // `heating_entity`: the heat demand of the zone, from the regulation (a binary sensor, an input_boolean…),
+      // instead of what the thermostat says.
+      const demand = z.heating_entity ? this._st(z.heating_entity) : null;
+      if (demand && !unavailable(demand)) m.heating = m.on && DEMAND_ON.includes(String(demand.state).toLowerCase());
       if (m.stove && !phase) m.stove.phase = !m.on ? "off" : m.heating ? "burning" : "standby";
       m.preset = m.on && a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : "";
       m.boost = presetKey(m.preset) === "boost";
@@ -691,8 +731,9 @@ export class HeatingCard extends HTMLElement {
               // boiler's burner fires all the same.
               this._actionLabel(z.id, action === "off" ? (m.heating ? "heating" : "idle") : action)
             : this._t(m.heating ? "st_heating" : "st_idle");
-      const min = Number(a.min_temp ?? 7);
-      const max = Number(a.max_temp ?? 35);
+      if (demand && !unavailable(demand) && m.online && m.on && !m.paused) m.status = this._t(m.heating ? "st_heating" : "st_idle");
+      const min = ext ? ext.min : Number(a.min_temp ?? 7);
+      const max = ext ? ext.max : Number(a.max_temp ?? 35);
       m.min = min;
       m.max = max;
       const set = m.range ? m.range.high : m.target;
@@ -782,6 +823,16 @@ export class HeatingCard extends HTMLElement {
       if (out) m.chips.push(this._chip("outdoor", `${this._t("outdoor")} ${out}`, "", e.outdoor_temp));
       const power = fmt(e.power);
       if (power && m.on) m.chips.push(this._chip("flash", power, "", e.power));
+    }
+    // `info`: more readings of the zone as chips (a sensor's battery, a radiator's own temperature, the setpoint in
+    // force…), each an entity id or { entity, name }.
+    if (c.show_sensors) for (const x of listOf(z.info)) {
+      const id = typeof x === "object" ? x.entity : x;
+      const st = this._st(id);
+      if (!st) continue;
+      const value = fmt(id) ?? this._fmtState(id);
+      const name = typeof x === "object" && x.name ? `${x.name} ` : "";
+      m.chips.push(this._chip(infoIcon(st), `${name}${value}`, "", id, `${typeof x === "object" && x.name ? x.name : this._label(id)} · ${value}`));
     }
     if (c.show_sensors && m.floorTemp) m.chips.push(this._chip("thermometer", `${this._t("floor_temp")} ${m.floorTemp}`, "", e.floor_temp || z.id));
     if (m.boiler && c.show_alerts) {
@@ -1360,8 +1411,8 @@ export class HeatingCard extends HTMLElement {
     else if (m.boiler && m.online) parts.push(this._boilerSection(m));
     if (fires) parts.push(this._fireSection(m));
     if (c.show_pilot_wire && z.pilots.length) parts.push(this._pilotSection(m));
-    if (c.show_schedule && z.schedule) parts.push(this._scheduleSection(m));
-    if (c.show_controls && c.show_options !== false && m.online && z.switches.length) parts.push(this._options(z));
+    if (c.show_schedule && z.schedule && !this._hidden(z, "schedule")) parts.push(this._scheduleSection(m));
+    if (c.show_controls && c.show_options !== false && !this._hidden(z, "options") && m.online && z.switches.length) parts.push(this._options(z));
     return parts.join("");
   }
 
@@ -1417,24 +1468,25 @@ export class HeatingCard extends HTMLElement {
     // Every mode but off (heat, auto, heat_cool; cool, dry or fan_only for a heat pump set by hand), off being the power
     // button next to them.
     const modes = hvac.filter((x) => x !== "off");
-    const canOff = hvac.includes("off") || f & CLIMATE_TURN_OFF;
+    const canOff = (hvac.includes("off") || f & CLIMATE_TURN_OFF) && !this._hidden(z, "power");
     const power = canOff ? this._powerBtn(m, z.index) : "";
-    const segs = this._segments("hvac", modes, m.mode, (o) => this._modeLabel(z.id, o), (o) => MODE_ICONS[o], ` data-zone="${z.index}"`);
+    const segs = this._hidden(z, "modes") ? "" : this._segments("hvac", modes, m.mode, (o) => this._modeLabel(z.id, o), (o) => MODE_ICONS[o], ` data-zone="${z.index}"`);
     // Without mode buttons, the power button sits next to the target instead of on a row of its own.
     const row = segs ? `<div class="controls-row">${segs}${power}</div>` : "";
     let stepper = "";
-    if (m.range && this._showTarget(m)) {
+    if (this._hidden(z, "target")) stepper = "";
+    else if (m.range && this._showTarget(m)) {
       const low = this._t("target_low");
       const high = this._t("target_high");
       stepper = `<div class="steppers">${this._stepper(m, "temp_low", m.range.low, low, low)}${this._stepper(m, "temp_high", m.range.high, high, high)}</div>`;
-    } else if (f & CLIMATE_TARGET && this._showTarget(m)) stepper = this._stepper(m, "temp", m.target, this._t("target")) + this._scale(m);
+    } else if ((m.extTarget || f & CLIMATE_TARGET) && this._showTarget(m)) stepper = this._stepper(m, "temp", m.target, this._t("target")) + this._scale(m);
     // The presets (comfort, eco, away, boost, frost protection…) as segmented buttons; a tap on the selected one goes
     // back to none when the entity offers it.
     // `show_presets: false` hides them, a `presets` list keeps only those (an empty list hides the row too).
     const keep = Array.isArray(c.presets) ? new Set(c.presets.map(String)) : null;
     const presets = (a.preset_modes || []).filter((p) => !keep || keep.has(p) || p === "none");
     let presetHtml = "";
-    if (c.show_presets !== false && m.on && f & CLIMATE_PRESET && presets.filter((p) => p !== "none").length >= (keep ? 1 : 2)) {
+    if (c.show_presets !== false && !this._hidden(z, "presets") && m.on && f & CLIMATE_PRESET && presets.filter((p) => p !== "none").length >= (keep ? 1 : 2)) {
       const shown = presets.filter((p) => p !== "none");
       presetHtml =
         shown.length <= 7
@@ -1452,7 +1504,7 @@ export class HeatingCard extends HTMLElement {
 
   // The timed preset's button (#62): lit while a timed preset runs, its time left in its tooltip.
   _timerButton(m) {
-    if (!m.vtherm || !m.on || this._config.show_timed_preset === false || !this._timedPresets(m.z).length) return "";
+    if (!m.vtherm || this._hidden(m.z, "timer") || !m.on || this._config.show_timed_preset === false || !this._timedPresets(m.z).length) return "";
     const label = m.timed ? this._t("boost_left", { time: this._minutes(m.timed.left) }) : this._t("timed_preset");
     return `<button class="round timer${m.timed ? " on" : ""}" data-action="timer" data-zone="${m.z.index}" aria-pressed="${!!m.timed}" title="${esc(label)}" aria-label="${esc(label)}">${svgIcon("timer")}</button>`;
   }
@@ -2205,6 +2257,8 @@ export class HeatingCard extends HTMLElement {
   // target stays shown until the entity reports it (TEMP_SETTLE at most, at once if the call is refused). `bound`
   // (low or high) moves that end of a range, which keeps at least one step between the two.
   _step(z, dir, bound) {
+    const ext = !bound && z ? this._extTarget(z) : null;
+    if (ext) return this._stepExt(ext, dir);
     const st = this._st(z?.id);
     if (!st || unavailable(st)) return;
     const a = st.attributes;
@@ -2226,13 +2280,18 @@ export class HeatingCard extends HTMLElement {
       if (cur == null) return;
       data = { temperature: next(cur, min, max) };
     }
-    const pending = { entity: z.id, data, sent: false };
+    this._send({ entity: z.id, data, sent: false }, (p) => this._call("climate", "set_temperature", { entity_id: p.entity, ...p.data }));
+  }
+
+  // A new target shown at once and sent once the taps stop (TEMP_DEBOUNCE), kept on screen until the entity reports
+  // it (TEMP_SETTLE at most, at once if the call is refused).
+  _send(pending, call) {
     this._pending = pending;
     clearTimeout(this._settleTimer);
     this._refresh();
     clearTimeout(this._tempTimer);
     this._tempTimer = setTimeout(async () => {
-      const ok = await this._call("climate", "set_temperature", { entity_id: pending.entity, ...pending.data });
+      const ok = await call(pending);
       // Tapped again meanwhile: that newer target is the one waiting.
       if (this._pending !== pending) return;
       if (!ok) this._pending = null;
@@ -2248,6 +2307,14 @@ export class HeatingCard extends HTMLElement {
     }, TEMP_DEBOUNCE);
   }
 
+  // The comfort target of an external regulation (`target_entity`): the helper's value set, as the thermostat's
+  // target is (shown at once, sent once the taps stop, kept on screen until the helper reports it).
+  _stepExt(ext, dir) {
+    const fix = (v) => +v.toFixed(2);
+    const value = fix(Math.min(ext.max, Math.max(ext.min, Math.round((ext.value + dir * ext.step) / ext.step) * ext.step)));
+    this._send({ entity: ext.entity, data: { temperature: value }, sent: false, helper: true }, (p) => this._call(p.entity.split(".")[0], "set_value", { entity_id: p.entity, value }));
+  }
+
   // A target sent stays on screen until the entity reports it (then the entity's own value takes over).
   _settle() {
     const p = this._pending;
@@ -2255,7 +2322,7 @@ export class HeatingCard extends HTMLElement {
     if (!st) return;
     const a = st.attributes;
     const same = (x, y) => x != null && Math.abs(Number(x) - y) < 1e-6;
-    const done = p.data.temperature != null ? same(a.temperature, p.data.temperature) : same(a.target_temp_low, p.data.target_temp_low) && same(a.target_temp_high, p.data.target_temp_high);
+    const done = p.helper ? same(st.state, p.data.temperature) : p.data.temperature != null ? same(a.temperature, p.data.temperature) : same(a.target_temp_low, p.data.target_temp_low) && same(a.target_temp_high, p.data.target_temp_high);
     if (done) {
       clearTimeout(this._settleTimer);
       this._pending = null;
@@ -2406,7 +2473,7 @@ export class HeatingMiniCard extends HeatingCard {
     if (m.online && c.show_controls && z.id) {
       const st = this._st(z.id);
       const a = st.attributes;
-      if (!m.range && this._showTarget(m) && (a.supported_features || 0) & CLIMATE_TARGET) {
+      if (!m.range && this._showTarget(m) && !this._hidden(z, "target") && (m.extTarget || (a.supported_features || 0) & CLIMATE_TARGET)) {
         for (const [v, icon, key, off] of [
           ["-1", "minus", "temp_down", m.target <= m.min],
           ["1", "plus", "temp_up", m.target >= m.max],
@@ -2415,7 +2482,7 @@ export class HeatingMiniCard extends HeatingCard {
       }
       const timer = this._timerButton(m);
       if (timer) btns.push(timer);
-      if ((a.hvac_modes || []).includes("off") || (a.supported_features || 0) & CLIMATE_TURN_OFF)
+      if (((a.hvac_modes || []).includes("off") || (a.supported_features || 0) & CLIMATE_TURN_OFF) && !this._hidden(z, "power"))
         btns.push(this._powerBtn(m, 0));
     }
     return (
