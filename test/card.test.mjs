@@ -1379,3 +1379,47 @@ test("hvac_action off in heat mode does not heat: no flame, no heat waves (#75)"
   const c2 = card({ entity: id }, hass);
   assert.equal(c2._model(c2._zones()[0]).heating, true);
 });
+
+test("external regulation (#81): the comfort target on a helper, the demand from another entity, controls hidden", async () => {
+  const hass = mockHass();
+  const id = "climate.salon_thermostat";
+  // The valve driven by an automation: its own setpoint at 30 °C, never the comfort one.
+  hass.states[id] = { ...hass.states[id], state: "heat", attributes: { ...hass.states[id].attributes, temperature: 30, hvac_action: "heating", preset_mode: "none" } };
+  hass.states["input_number.comfort_salon"] = { entity_id: "input_number.comfort_salon", state: "17.5", attributes: { min: 12, max: 24, step: 0.5, friendly_name: "Comfort" } };
+  hass.states["binary_sensor.salon_demand"] = { entity_id: "binary_sensor.salon_demand", state: "off", attributes: {} };
+  hass.states["sensor.salon_setpoint"] = { entity_id: "sensor.salon_setpoint", state: "30", attributes: { unit_of_measurement: "°C", device_class: "temperature", friendly_name: "Valve setpoint" } };
+  const c = card(
+    {
+      zones: [
+        {
+          entity: id,
+          target_entity: "input_number.comfort_salon",
+          heating_entity: "binary_sensor.salon_demand",
+          hide_controls: ["power", "modes", "presets"],
+          info: [{ entity: "sensor.salon_setpoint", name: "Valve" }],
+        },
+      ],
+    },
+    hass,
+  );
+  const m = c._model(c._zones()[0]);
+  assert.equal(m.target, 17.5);
+  assert.equal(m.min, 12);
+  assert.equal(m.max, 24);
+  assert.equal(m.heating, false, "the regulation asks for no heat");
+  assert.equal(m.status, "Idle");
+  const h = html(c);
+  assert.match(h, /aria-valuenow="17.5"/);
+  assert.doesNotMatch(h, /data-action="hvac"/);
+  assert.doesNotMatch(h, /data-action="power"/);
+  assert.match(h, /Valve 30/);
+  // − / + set the helper, never the thermostat.
+  click(c, { action: "temp", value: "1", zone: "0" });
+  assert.match(html(c), /aria-valuenow="18"/);
+  await tick(1000);
+  assert.deepEqual(plain(c.calls), [["input_number", "set_value", { entity_id: "input_number.comfort_salon", value: 18 }]]);
+  // The demand on: heating.
+  hass.states["binary_sensor.salon_demand"] = { ...hass.states["binary_sensor.salon_demand"], state: "on" };
+  assert.equal(c._model(c._zones()[0]).heating, true);
+  c.disconnectedCallback();
+});

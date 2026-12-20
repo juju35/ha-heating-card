@@ -319,8 +319,32 @@ The `zones` option works on the overview too: its zones are then the ones shown,
 | `illustration` | `auto` | `dial` (round wall thermostat), `radiator`, `valve` (radiator valve), `stove` (pellet or wood stove), `floor` (underfloor heating), `towel` (towel rail), `pellet_boiler`, `gas_boiler` or `oil_boiler`; `auto` picks one from the integration, the device model and name, `radiator` for a pilot wire zone |
 | `icon` | — | An `mdi:` icon instead of the illustration |
 | `heating_from` | `action` | `temperature`: for a thermostat that never reports it heats (always *Idle*, e.g. an Aqara W600 over Matter), the zone counts as heating while its room temperature is below its target, in heat or auto mode (YAML only) |
+| `target_entity` | — | An external regulation's comfort target: an `input_number` (or a `number`) shown as the zone's target and set by − / +, its own bounds and step; the thermostat's setpoint is then never shown nor sent (see [External regulation](#external-regulation)) |
+| `heating_entity` | — | The zone's heat demand from an external regulation: a `binary_sensor`, `input_boolean` or `switch` (on), or a sensor reading `heating` / `true` / `1`; the zone heats (and reads *Heating* / *Idle*) from it instead of the thermostat |
+| `hide_controls` | — | Controls not shown for this zone (on the card itself too, for every zone): `power`, `modes`, `presets`, `target`, `timer`, `options`, `schedule` |
+| `info` | — | More readings of the zone as chips: entity ids or `{ entity, name }` (a radiator's own temperature, its technical setpoint, a sensor's battery…) (YAML only) |
 | `switch_on` / `switch_off` | `comfort` / `off` | The orders a `switch` relay sends when on and off: `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost`, `off` (e.g. `eco` / `comfort` for a relay with a diode) |
 | `entities` | Auto | Override the sensors found on the thermostat's device: `indoor_temp`, `outdoor_temp`, `humidity`, `power`, `valve`, `window`, `battery`. `battery` also takes a list (or a binary sensor, on = low) and `connectivity` a sensor or a list (off = offline): the zone's devices to watch, instead of those found (YAML only) |
+
+### External regulation
+
+When an automation (or Node-RED) runs the heating — the room temperature from its own sensors, a comfort target and night setbacks in helpers, the valves opened at 30 °C and closed at 7 °C, the boiler fired by a technical setpoint — the card can stay the zone's interface without ever touching that regulation:
+
+```yaml
+type: custom:heating-card
+zones:
+  - entity: climate.bedroom_valve          # the valve, driven by the automation
+    temperature: sensor.bedroom_temperature
+    humidity: sensor.bedroom_humidity
+    target_entity: input_number.bedroom_comfort   # shown and set by − / +
+    heating_entity: binary_sensor.bedroom_heat_demand
+    hide_controls: [power, modes, presets]
+    info:
+      - entity: sensor.bedroom_valve_setpoint
+        name: Valve
+```
+
+The valve's own 7 / 30 °C setpoint is neither shown nor sent: − / + call `input_number.set_value` on `target_entity`, and the zone heats while `heating_entity` is on. `show_controls: false` makes the card read-only.
 
 A pilot wire module that meters its draw (a Nodon SIN-4-FP-21 or a Legrand cable outlet over Zigbee2MQTT or ZHA, a metering relay) needs nothing more: the power sensor of the radiator's own device is used (its only one in W or kW, or the one named as its real-time power; none when the device has several, a multi-channel module). Its energy meter likewise (its only cumulative energy sensor in Wh, kWh or MWh, else the one named `…_energy`, `…_energie` or `…_summation_delivered`). A radiator switched by a relay of another device (a Shelly relay, say), or to use other sensors, can take its power and energy sensors:
 

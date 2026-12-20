@@ -6,6 +6,8 @@ import { ZONE_KEYS, normZone, zonesOf } from "./discovery.js";
 import { ILLUSTRATIONS } from "./illustrations.js";
 import { DEFAULT_COLLAPSED } from "./cards.js";
 import { OV_DEFAULT_ACTIONS, OV_DETAILS, OV_ORDERS, OV_SORTS } from "./overview-card.js";
+// The controls `hide_controls` can hide (an external regulation driving them).
+export const HIDE_CONTROLS = ["power", "modes", "presets", "target", "timer", "options", "schedule"];
 
 export const LANGUAGES = [
   ["en", "English"], ["fr", "Français"], ["de", "Deutsch"], ["es", "Español"], ["sr", "Српски"], ["sr-Latn", "Srpski (latinica)"],
@@ -95,6 +97,13 @@ export class HeatingCardEditor extends HTMLElement {
         { name: "schedule", selector: { entity: { filter: [{ domain: "schedule" }, { domain: "switch", integration: "scheduler" }] } } },
         { name: "window", selector: { entity: { domain: "binary_sensor" } } },
       ] },
+      // An external regulation (#81): the comfort target on a helper, the heat demand from another entity, the
+      // controls it drives hidden.
+      { type: "grid", name: "", schema: [
+        { name: "target_entity", selector: { entity: { domain: ["input_number", "number"] } } },
+        { name: "heating_entity", selector: { entity: { domain: ["binary_sensor", "input_boolean", "switch", "sensor"] } } },
+      ] },
+      { name: "hide_controls", selector: { select: { multiple: true, mode: "list", options: HIDE_CONTROLS.map((v) => ({ value: v, label: tr(`hide_${v}`) })) } } },
       { name: "illustration", selector: { select: { mode: "dropdown", options: ["auto", ...ILLUSTRATIONS].map((v) => ({ value: v, label: tr(`ill_${v}`) })) } } },
       { type: "grid", name: "", schema: ["switch_on", "switch_off"].map((name) => ({ name, selector: { select: { mode: "dropdown", options: PILOT_ORDER.map((v) => ({ value: v, label: tr(`p_${v}`) })) } } })) },
     ];

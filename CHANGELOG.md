@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.0 - 2026-12-20
+
+### Features
+- External regulation (#81): `target_entity` (an input_number or a number) is the zone's comfort target, shown and set by − / + instead of the thermostat's technical setpoint; `heating_entity` gives the zone's heat demand; `hide_controls` (`power`, `modes`, `presets`, `target`, `timer`, `options`, `schedule`, for a zone or the whole card) hides the controls a regulation drives; `info` adds more readings as chips. Target, demand and hidden controls in the visual editor, 22 languages.
+
 ## 1.18.1 - 2026-12-20
 
 ### Fixes
