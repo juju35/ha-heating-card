@@ -2280,13 +2280,18 @@ export class HeatingCard extends HTMLElement {
       if (cur == null) return;
       data = { temperature: next(cur, min, max) };
     }
-    const pending = { entity: z.id, data, sent: false };
+    this._send({ entity: z.id, data, sent: false }, (p) => this._call("climate", "set_temperature", { entity_id: p.entity, ...p.data }));
+  }
+
+  // A new target shown at once and sent once the taps stop (TEMP_DEBOUNCE), kept on screen until the entity reports
+  // it (TEMP_SETTLE at most, at once if the call is refused).
+  _send(pending, call) {
     this._pending = pending;
     clearTimeout(this._settleTimer);
     this._refresh();
     clearTimeout(this._tempTimer);
     this._tempTimer = setTimeout(async () => {
-      const ok = await this._call("climate", "set_temperature", { entity_id: pending.entity, ...pending.data });
+      const ok = await call(pending);
       // Tapped again meanwhile: that newer target is the one waiting.
       if (this._pending !== pending) return;
       if (!ok) this._pending = null;
@@ -2307,25 +2312,7 @@ export class HeatingCard extends HTMLElement {
   _stepExt(ext, dir) {
     const fix = (v) => +v.toFixed(2);
     const value = fix(Math.min(ext.max, Math.max(ext.min, Math.round((ext.value + dir * ext.step) / ext.step) * ext.step)));
-    const pending = { entity: ext.entity, data: { temperature: value }, sent: false, helper: true };
-    this._pending = pending;
-    clearTimeout(this._settleTimer);
-    this._refresh();
-    clearTimeout(this._tempTimer);
-    this._tempTimer = setTimeout(async () => {
-      const ok = await this._call(ext.entity.split(".")[0], "set_value", { entity_id: ext.entity, value });
-      if (this._pending !== pending) return;
-      if (!ok) this._pending = null;
-      else {
-        pending.sent = true;
-        this._settleTimer = setTimeout(() => {
-          if (this._pending !== pending) return;
-          this._pending = null;
-          this._refresh();
-        }, TEMP_SETTLE);
-      }
-      this._refresh();
-    }, TEMP_DEBOUNCE);
+    this._send({ entity: ext.entity, data: { temperature: value }, sent: false, helper: true }, (p) => this._call(p.entity.split(".")[0], "set_value", { entity_id: p.entity, value }));
   }
 
   // A target sent stays on screen until the entity reports it (then the entity's own value takes over).
