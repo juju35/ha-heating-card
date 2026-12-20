@@ -683,8 +683,9 @@ export class HeatingCard extends HTMLElement {
             ? this._t("st_paused")
             : action
             ? // `hvac_action: off` while its mode is not off (Versatile Thermostat at its setpoint, #77) means it
-              // rests, not that it is switched off: *Idle*, *Off* being kept for `hvac_mode: off`.
-              this._actionLabel(z.id, action === "off" ? "idle" : action)
+              // rests, not that it is switched off: *Idle*, *Off* being kept for `hvac_mode: off`; *Heating* while a
+              // boiler's burner fires all the same.
+              this._actionLabel(z.id, action === "off" ? (m.heating ? "heating" : "idle") : action)
             : this._t(m.heating ? "st_heating" : "st_idle");
       const min = Number(a.min_temp ?? 7);
       const max = Number(a.max_temp ?? 35);

@@ -774,6 +774,15 @@ test("an oil boiler: its tank as a bar and a low fuel alert; the burner off mean
   const low = html(card({ entity: "climate.chaudiere_fioul" }, mockHass({ "sensor.chaudiere_fioul_fuel_level": { state: "9" }, "climate.chaudiere_fioul": { hvac_action: null }, "binary_sensor.chaudiere_fioul_burner": { state: "off" } })));
   assert.match(low, /chip warn[^>]*>[\s\S]*Low fuel/);
   assert.match(low, /Idle/);
+  // `hvac_action: off` in heat mode: *Heating* while the burner fires, else *Idle*, never *Off* (#77).
+  const model = (burner) => {
+    const c = card({ entity: "climate.chaudiere_fioul" }, mockHass({ "climate.chaudiere_fioul": { hvac_action: "off" }, "binary_sensor.chaudiere_fioul_burner": { state: burner } }));
+    return c._model(c._zones()[0]);
+  };
+  assert.equal(model("on").heating, true);
+  assert.equal(model("on").status, "Heating");
+  assert.equal(model("off").heating, false);
+  assert.equal(model("off").status, "Idle");
 });
 
 test("the states are counted once per states object, not on every registry lookup", () => {
