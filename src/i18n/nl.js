@@ -72,6 +72,7 @@ export default {
   sw_health: "Gezondheid",
   sw_fresh_air: "Verse lucht",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "UV-lamp",
   no_zone: "Geen verwarmingsthermostaat of stuurdraadradiator gevonden",
   not_found: "Entiteit niet gevonden",
   zoom_in: "Volledige kaart tonen",

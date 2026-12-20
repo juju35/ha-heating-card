@@ -72,6 +72,7 @@ export default {
   sw_health: "Santé",
   sw_fresh_air: "Air frais",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "Lampe UV",
   no_zone: "Aucun thermostat de chauffage ni radiateur fil pilote trouvé",
   not_found: "Entité introuvable",
   zoom_in: "Afficher la carte complète",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.2 - 2026-12-20
+
+### Fixes
+- An air conditioner's UV lamp (the `gree_custom` integration's `uv_lamp` switch, `switch.…_lampe_uv` in French) now reads *UV lamp* with a tube icon in *Options*, instead of *Light* (*Voyant* in French): its entity ID holds `lamp`, which the indicator light's patterns matched first. It is found by its `translation_key`, else by `uv` in the entity ID; the indicator light is unchanged.
+
 ## 1.18.1 - 2026-12-20
 
 ### Fixes

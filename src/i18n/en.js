@@ -72,6 +72,7 @@ export default {
   sw_health: "Health",
   sw_fresh_air: "Fresh air",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "UV lamp",
   no_zone: "No heating thermostat or pilot wire radiator found",
   not_found: "Entity not found",
   zoom_in: "Show the full card",

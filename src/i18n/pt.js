@@ -72,6 +72,7 @@ export default {
   sw_health: "Saúde",
   sw_fresh_air: "Ar fresco",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "Lâmpada UV",
   no_zone: "Nenhum termóstato de aquecimento nem radiador de fio piloto encontrado",
   not_found: "Entidade não encontrada",
   zoom_in: "Mostrar o cartão completo",

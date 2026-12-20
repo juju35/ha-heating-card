@@ -72,6 +72,7 @@ export default {
   sw_health: "Veselība",
   sw_fresh_air: "Svaigs gaiss",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "UV lampa",
   no_zone: "Nav atrasts neviens apkures termostats vai radiators ar vadības vadu",
   not_found: "Vienība nav atrasta",
   zoom_in: "Rādīt pilno karti",

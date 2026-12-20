@@ -72,6 +72,7 @@ export default {
   sw_health: "Zdravlje",
   sw_fresh_air: "Svež vazduh",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "UV lampa",
   no_zone: "Nije pronađen termostat za grejanje ni radijator sa pilot žicom",
   not_found: "Entitet nije pronađen",
   zoom_in: "Prikaži celu karticu",

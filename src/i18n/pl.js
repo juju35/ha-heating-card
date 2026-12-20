@@ -72,6 +72,7 @@ export default {
   sw_health: "Zdrowie",
   sw_fresh_air: "Świeże powietrze",
   sw_xfan: "X-Fan",
+  sw_uv_lamp: "Lampa UV",
   no_zone: "Nie znaleziono termostatu grzewczego ani grzejnika z przewodem sterującym",
   not_found: "Nie znaleziono encji",
   zoom_in: "Pokaż pełną kartę",
