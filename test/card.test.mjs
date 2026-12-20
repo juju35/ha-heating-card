@@ -774,6 +774,15 @@ test("an oil boiler: its tank as a bar and a low fuel alert; the burner off mean
   const low = html(card({ entity: "climate.chaudiere_fioul" }, mockHass({ "sensor.chaudiere_fioul_fuel_level": { state: "9" }, "climate.chaudiere_fioul": { hvac_action: null }, "binary_sensor.chaudiere_fioul_burner": { state: "off" } })));
   assert.match(low, /chip warn[^>]*>[\s\S]*Low fuel/);
   assert.match(low, /Idle/);
+  // `hvac_action: off` in heat mode: *Heating* while the burner fires, else *Idle*, never *Off* (#77).
+  const model = (burner) => {
+    const c = card({ entity: "climate.chaudiere_fioul" }, mockHass({ "climate.chaudiere_fioul": { hvac_action: "off" }, "binary_sensor.chaudiere_fioul_burner": { state: burner } }));
+    return c._model(c._zones()[0]);
+  };
+  assert.equal(model("on").heating, true);
+  assert.equal(model("on").status, "Heating");
+  assert.equal(model("off").heating, false);
+  assert.equal(model("off").status, "Idle");
 });
 
 test("the states are counted once per states object, not on every registry lookup", () => {
@@ -1090,6 +1099,7 @@ test("heating_from: temperature — a thermostat stuck on idle heats while its r
   // Off stays off; an entity that does say it heats is believed.
   set({ hvac_action: "off", current_temperature: 18, temperature: 22 }, "off");
   assert.equal(model(zone).heating, false);
+  assert.equal(model(zone).status, "Off", "hvac_mode off still reads Off (#77)");
   set({ hvac_action: "heating", current_temperature: 23, temperature: 22 });
   assert.equal(model(zone).heating, true);
 });
@@ -1361,6 +1371,8 @@ test("hvac_action off in heat mode does not heat: no flame, no heat waves (#75)"
   const m = c._model(c._zones()[0]);
   assert.equal(m.on, true);
   assert.equal(m.heating, false);
+  // On but resting: *Idle*, not *Off* (#77).
+  assert.equal(m.status, "Idle");
   assert.doesNotMatch(html(c), /class="picture[^"]*\bactive\b/);
   // An entity that says it heats is still believed.
   hass.states[id] = { ...hass.states[id], attributes: { ...hass.states[id].attributes, hvac_action: "heating" } };
