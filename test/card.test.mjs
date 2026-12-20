@@ -1332,14 +1332,16 @@ test("an air conditioner's UV lamp reads UV lamp, not the indicator light", () =
   gree("switch.pac_salon_lampe_uv", "uv_lamp", "on");
   // Without a translation_key, from the entity ID alone.
   gree("switch.pac_salon_uv", null);
+  // `uv_led` holds `led`, as the display's patterns do.
+  gree("switch.pac_salon_uv_led", null);
   gree("switch.pac_salon_voyant", "light");
   const h = html(card({ entity: "climate.salon_thermostat", language: "fr" }, hass));
-  assert.match(h, /data-entity="switch.pac_salon_lampe_uv" aria-pressed="true">.*?Lampe UV<\/button>/s);
-  assert.match(h, /data-entity="switch.pac_salon_uv"[^>]*>.*?Lampe UV<\/button>/s);
-  assert.match(h, /data-entity="switch.pac_salon_voyant"[^>]*>.*?Voyant<\/button>/s);
-  assert.doesNotMatch(h, /data-entity="switch.pac_salon_lampe_uv"[^>]*>(?:(?!<\/button>).)*Voyant/s);
+  assert.match(h, /data-entity="switch.pac_salon_lampe_uv" aria-pressed="true">(?:(?!<\/button>).)*?Lampe UV<\/button>/s);
+  assert.match(h, /data-entity="switch.pac_salon_uv"[^>]*>(?:(?!<\/button>).)*?Lampe UV<\/button>/s);
+  assert.match(h, /data-entity="switch.pac_salon_uv_led"[^>]*>(?:(?!<\/button>).)*?Lampe UV<\/button>/s);
+  assert.match(h, /data-entity="switch.pac_salon_voyant"[^>]*>(?:(?!<\/button>).)*?Voyant<\/button>/s);
   const en = html(card({ entity: "climate.salon_thermostat", language: "en" }, hass));
-  assert.match(en, /data-entity="switch.pac_salon_lampe_uv"[^>]*>.*?UV lamp<\/button>/s);
+  assert.match(en, /data-entity="switch.pac_salon_lampe_uv"[^>]*>(?:(?!<\/button>).)*?UV lamp<\/button>/s);
 });
 
 test("VTherm options follow reassignment without registry changes and skip technical switches", () => {

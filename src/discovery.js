@@ -97,8 +97,8 @@ export const OUTDOOR = /(outdoor|exterieur|aussen|exterior)/;
 // The device switches listed as options: icon and label (`sw_<key>`) from the registry translation_key (fourth item),
 // else from the entity ID, since integrations often name them in English only. The first match wins; others keep their
 // own name. The quiet, health, fresh air and X-Fan switches are an air conditioner's (Gree, through the gree or
-// gree_cloud integration), as is the UV lamp (gree_custom): its entity ID holds `lamp` (`lampe_uv`), so it comes before
-// the indicator light.
+// gree_cloud integration), as is the UV lamp (gree_custom): its entity ID holds `lamp` (`lampe_uv`) or `led` (`uv_led`),
+// so it comes before the display and the indicator light.
 export const SWITCHES = [
   [/child_?lock|lock|verrou|kindersicherung/, "lock", "child_lock"],
   [/window|fenetre|fenster/, "window", "window_detection"],
@@ -108,10 +108,10 @@ export const SWITCHES = [
   [/(?:^|_)(?:fresh_?air|air_?frais|frischluft)(?:_|$)/, "fresh_air", "fresh_air", ["fresh_air"]],
   [/(?:^|_)(?:x_?fan|xtra_?fan)(?:_|$)/, "fan", "xfan", ["xfan"]],
   [/eco/, "eco", "eco"],
+  [/(?:^|_)uv(?:_|$)|uv_?(?:lamp|light)/, "uv_lamp", "uv_lamp", ["uv_lamp", "uv_light"]],
   [/display|screen|ecran|led/, "monitor", "display"],
   [/tone|sound|buzzer|beep|bip/, "sound", "sound"],
   [/boost|turbo/, "boost", "boost"],
-  [/(?:^|_)uv(?:_|$)|uv_?(?:lamp|light)/, "uv_lamp", "uv_lamp", ["uv_lamp", "uv_light"]],
   [/light|lamp/, "light", "light", ["light"]],
 ];
 export const switchInfo = (id, key) => (key && SWITCHES.find((s) => s[3]?.includes(key))) || SWITCHES.find(([re]) => re.test(id.split(".")[1] || id));
