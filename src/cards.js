@@ -6,6 +6,7 @@ import { COMFORT_TAGS, PILOT_ICONS, PILOT_ORDER, pilotMode, presetIcon, presetKe
 import { BATTERY_LOW, CLIMATE_FAN_MODE, ENERGY_RETRY, ENERGY_TTL, LEVEL_WAIT, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
 import { AGUA_IOT, BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, isFanOnly, nameOf, pilotEnergyOf, pilotPowerOf, roleFor, sharedDevices, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
 import { SCHEDULES, fetchWeek, isScheduler, schedulerWeek, weekNow } from "./schedules.js";
+import { FIRE_LIT, FIRE_TTL, RELOAD_BELOW, burnt, fireSessions, inUnit, loadsOf, seasonStart, statRows, sweepDate, sweepDue, tzDayStart } from "./fires.js";
 import { art, variantOf } from "./illustrations.js";
 import { BANNER_DEVICES, BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme } from "./illustrated-header.js";
 import { BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, textWidth } from "./styles.js";
@@ -18,6 +19,8 @@ const underlyingClimates = (h, id) => {
 };
 
 export const DEFAULT_COLLAPSED = ["schedule"];
+// Sections folded at first whatever `collapsed` lists (an existing configuration keeps them folded); `expanded` unfolds them.
+export const ALWAYS_COLLAPSED = ["season"];
 // The durations a timed preset offers by default (#62), in minutes: `timed_preset_durations` replaces them.
 export const TIMED_DURATIONS = [15, 30, 60, 120, 180];
 export const DIALOG_TAGS = new Set(["HA-MORE-INFO-DIALOG", "HA-DIALOG", "DIALOG"]);
@@ -362,6 +365,7 @@ export class HeatingCard extends HTMLElement {
       show_alerts: true,
       show_pilot_wire: true,
       show_schedule: true,
+      show_fires: true,
       ...config,
     };
     this.toggleAttribute?.("hide-title", config.show_title === false);
@@ -721,6 +725,21 @@ export class HeatingCard extends HTMLElement {
       m.cur = num(z.ent.indoor_temp);
       m.color = IDLE;
       m.status = this._t(m.online ? "st_sensors" : "st_unavailable");
+      // A wood stove or a fireplace with no thermostat, drawn as a stove (`illustration: stove`) with its flue sensor:
+      // it burns while its flue is above `fire_lit`.
+      const flue = this._st(z.ent.flue_gas);
+      if (z.illustration === "stove" && numOf(flue) != null) {
+        m.fireplace = true;
+        m.heating = numOf(flue) > inUnit(Number(c.fire_lit ?? FIRE_LIT), flue.attributes.unit_of_measurement);
+        m.on = m.heating;
+        m.color = m.heating ? HEAT : IDLE;
+        m.status = this._t(m.heating ? "ph_burning" : "ph_off");
+        // Burning for how long, from the fire's statistics (the section's figures, computed once), under the name.
+        if (c.show_fires !== false && m.online) {
+          m.fire = this._fireModel(m);
+          if (m.heating && m.fire.litAt != null) m.fireSub = this._t("fire_lit_for", { time: this._burnt(m.fire.now - m.fire.litAt) });
+        }
+      }
     } else {
       // A pilot wire zone: its first radiator's order sets the color and the state.
       const first = z.pilots[0];
@@ -790,7 +809,7 @@ export class HeatingCard extends HTMLElement {
 
   // A zone's state icon: a thermometer for a zone of room sensors only (no device to show), else `icon`.
   _zoneIcon(m, icon) {
-    return m.sensorsOnly ? "thermometer" : icon;
+    return m.sensorsOnly && !m.fireplace ? "thermometer" : icon;
   }
 
   // `m.batteryAlert` / `m.offlineAlert` ({ text, title, entity }): the devices of the zone with a low battery (a
@@ -1172,7 +1191,7 @@ export class HeatingCard extends HTMLElement {
   _header(title, sub, summary, focus) {
     if (focus && this._illustrated()) return this._banner(title, sub, summary, focus);
     return (
-      `<div class="header" style="--hc-color:${summary.color}"><div class="badge${summary.heating ? " heating" : ""}">${svgIcon(summary.models?.every((m) => m.sensorsOnly) ? "thermometer" : summary.heating ? "radiator" : summary.color === IDLE ? "radiator_off" : "radiator")}</div>` +
+      `<div class="header" style="--hc-color:${summary.color}"><div class="badge${summary.heating ? " heating" : ""}">${svgIcon(summary.models?.every((m) => m.sensorsOnly && !m.fireplace) ? "thermometer" : summary.heating ? "radiator" : summary.color === IDLE ? "radiator_off" : "radiator")}</div>` +
       `<div class="titles"><div class="trow"><div class="name">${esc(title)}</div>` +
       `<span class="st${summary.heating ? " heating" : ""}" title="${esc(summary.status)}" role="status"><span class="dot"></span><span class="stt">${esc(summary.status)}</span></span></div>` +
       `${sub ? `<div class="sub" title="${esc(sub)}">${esc(sub)}</div>` : ""}</div>` +
@@ -1223,7 +1242,7 @@ export class HeatingCard extends HTMLElement {
     let devH = 0;
     let flat = false;
     // A zone of room sensors only has no device to draw: its thermometer alone (#60).
-    if (!z.icon && !z.missing && !m.sensorsOnly) {
+    if (!z.icon && !z.missing && (!m.sensorsOnly || m.fireplace)) {
       const variant = variantOf(this._hass, z.id, z.illustration);
       flat = variant === "floor";
       const box = BANNER_DEVICES[variant] || BANNER_DEVICES.dial;
@@ -1245,7 +1264,7 @@ export class HeatingCard extends HTMLElement {
     const level = m.cur != null ? m.cur / 30 : BANNER_LEVELS[theme];
     const scene = bannerScene({ theme, night, uid: this._uid, dev, devW, devH, right, cur, tgt, level, active: m.heating || (m.pilot?.startsWith("comfort") && m.on), flat });
     const color = this._iconColor(summary.models || [m], m);
-    const icon = z.icon && this._zonesNow?.length === 1 ? `<ha-icon icon="${esc(z.icon)}"></ha-icon>` : svgIcon((summary.models || [m]).every((x) => x.sensorsOnly) ? "thermometer" : m.online && m.on ? "fire" : "radiator_off");
+    const icon = z.icon && this._zonesNow?.length === 1 ? `<ha-icon icon="${esc(z.icon)}"></ha-icon>` : svgIcon((summary.models || [m]).every((x) => x.sensorsOnly && !x.fireplace) ? "thermometer" : m.online && m.on ? "fire" : "radiator_off");
     const vars = `--hc-sw:${Math.ceil(200 - scene.tx + 8)}px;--hc-dw:${Math.ceil(200 - scene.devX + 4)}px;--hc-zw:${zoom ? 36 : 8}px`;
     return (
       `<div class="banner${night ? " night" : ""}" style="${vars}">${scene.svg}<div class="bground g-${theme}"></div>` +
@@ -1276,7 +1295,7 @@ export class HeatingCard extends HTMLElement {
     const cls = ["picture", m.on ? "running" : "", m.heating ? "active" : "", m.boost ? "boost" : "", m.pilot ? `pw-${m.pilot}` : ""];
     // A pilot wire radiator on comfort glows and gives off heat like a thermostat that heats.
     if (m.pilotHeat) cls.push("active");
-    if (m.sensorsOnly && !z.icon) return "";
+    if (m.sensorsOnly && !m.fireplace && !z.icon) return "";
     if (z.icon) return `<div class="${cls.filter(Boolean).join(" ")}"><div class="iconart"><ha-icon icon="${esc(z.icon)}"></ha-icon></div></div>`;
     const variant = variantOf(this._hass, z.id, z.illustration);
     return `<div class="${cls.filter(Boolean).join(" ")}" data-entity="${esc(this._mainEntity(z) || "")}" role="button" tabindex="0" aria-label="${esc(z.name)}">${art(variant, m, `${this._uid}-${z.index}`)}</div>`;
@@ -1296,7 +1315,7 @@ export class HeatingCard extends HTMLElement {
     const z0 = zones[0];
     const place = [z0.name, areaName(this._hass, z0.id || z0.pilots[0])].find((x) => x && x !== title) || "";
     const banner = this._illustrated();
-    const sub = zones.length === 1 ? [c.title || c.name ? place : "", m.radiatorHeat ? m.thermoStatus : "", m.presetText].filter(Boolean).join(" · ") : summary.sub;
+    const sub = zones.length === 1 ? [c.title || c.name ? place : "", m.radiatorHeat ? m.thermoStatus : "", m.presetText, m.fireSub].filter(Boolean).join(" · ") : summary.sub;
     return (
       `${this._styles(m.color, FULL_STYLE)}<ha-card${this._timer ? ' class="dialog-open"' : ""}>` +
       this._header(title, sub, summary, m) +
@@ -1329,10 +1348,14 @@ export class HeatingCard extends HTMLElement {
     const c = this._config;
     // The illustrated header draws the zone's device: the hero keeps the temperatures.
     const pic = this._illustrated() ? "" : this._picture(m);
-    const parts = [`<div class="hero" style="--hc-color:${m.color}">${pic}<div class="info">${this._heroInfo(m)}${m.chips.length ? `<div class="chips">${m.chips.join("")}</div>` : ""}</div></div>`];
+    const fires = c.show_fires !== false && m.online && (m.fireplace || (m.stove && !m.boiler && z.ent.flue_gas));
+    // A fireplace's room temperature is the fires' second figure: no hero repeating it under the illustrated header.
+    const hero = m.fireplace && fires && !pic && !m.chips.length ? "" : `<div class="hero" style="--hc-color:${m.color}">${pic}<div class="info">${this._heroInfo(m)}${m.chips.length ? `<div class="chips">${m.chips.join("")}</div>` : ""}</div></div>`;
+    const parts = [hero];
     if (c.show_controls && m.online && z.id) parts.push(this._controls(m));
     if (m.stove && m.online) parts.push(this._stoveSection(m));
     else if (m.boiler && m.online) parts.push(this._boilerSection(m));
+    if (fires) parts.push(this._fireSection(m));
     if (c.show_pilot_wire && z.pilots.length) parts.push(this._pilotSection(m));
     if (c.show_schedule && z.schedule) parts.push(this._scheduleSection(m));
     if (c.show_controls && c.show_options !== false && m.online && z.switches.length) parts.push(this._options(z));
@@ -1543,8 +1566,9 @@ export class HeatingCard extends HTMLElement {
 
   _isCollapsed(key) {
     if (this._toggled?.has(key)) return this._toggled.get(key);
-    const c = this._config.collapsed ?? DEFAULT_COLLAPSED;
-    return (Array.isArray(c) ? c : [c]).includes(key);
+    const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+    if (list(this._config.expanded).includes(key)) return false;
+    return ALWAYS_COLLAPSED.includes(key) || list(this._config.collapsed ?? DEFAULT_COLLAPSED).includes(key);
   }
 
   _sectionTitle(key, icon, label) {
@@ -1616,6 +1640,229 @@ export class HeatingCard extends HTMLElement {
     // A pellet boiler burns as a stove does: the same section, titled as a boiler, with its water readings.
     const boiler = !!m.boiler;
     return `<div class="section stove" style="--hc-color:${m.color}">${this._sectionTitle("stove", boiler ? "boiler" : "stove", this._t(boiler ? "sec_boiler" : "sec_stove"))}${body}</div>`;
+  }
+
+  // ── Fires (a wood stove's or a fireplace's) ──
+  // The flue's statistics, kept per card and asked for again every FIRE_TTL (never while off the page): the 5-minute
+  // means and maxima of the last 7 days (the recorder keeps them 10 days), of the flue and of the room's sensor, and the
+  // hourly ones of the flue since the season began, for the older fires.
+  _fireStats(flue, room) {
+    const h = this._hass;
+    if (!flue || typeof h?.callWS !== "function") return null;
+    const tz = h.config?.time_zone;
+    const now = Date.now();
+    const week = tzDayStart(tz, now, -6);
+    const from = Math.min(seasonStart(tz, now), week);
+    const key = `${flue}|${room || ""}|${week}`;
+    this._fires ??= new Map();
+    const hit = this._fires.get(flue);
+    if (this._gone || (hit?.key === key && (hit.pending || now - hit.at < FIRE_TTL))) return hit || null;
+    const entry = { key, at: now, pending: true, week, five: hit?.key === key ? hit.five : null, hours: hit?.key === key ? hit.hours : null };
+    this._fires.set(flue, entry);
+    const ask = (msg) => Promise.resolve().then(() => h.callWS(msg)).catch(() => null);
+    Promise.all([
+      ask({ type: "recorder/statistics_during_period", start_time: new Date(week).toISOString(), statistic_ids: [flue, room].filter(Boolean), period: "5minute", types: ["mean", "max"] }),
+      ask({ type: "recorder/statistics_during_period", start_time: new Date(from).toISOString(), statistic_ids: [flue], period: "hour", types: ["max"] }),
+    ]).then(([five, hours]) => {
+      Object.assign(entry, { pending: false, at: Date.now(), five: five || entry.five, hours: hours || entry.hours });
+      if (!this._gone && this._fires.get(flue) === entry) this._refresh();
+    });
+    return entry;
+  }
+
+  // The fire now and its history: the flue now and the thresholds in its unit, whether it burns, since when, how much
+  // the room warmed since, tonight's flue curve, the fires of the last 7 days and of the season, the chimney sweep.
+  _fireModel(m) {
+    const c = this._config;
+    const z = m.z;
+    const tz = this._hass.config?.time_zone;
+    const now = Date.now();
+    const flueId = z.ent.flue_gas;
+    const flueSt = this._st(flueId);
+    const unit = flueSt?.attributes.unit_of_measurement || this._unit();
+    const lit = inUnit(Number(c.fire_lit ?? FIRE_LIT), unit);
+    const reload = inUnit(Number(c.reload_below ?? RELOAD_BELOW), unit);
+    const flue = numOf(flueSt);
+    const wood = !z.ent.pellets;
+    const stats = this._fireStats(flueId, z.ent.indoor_temp);
+    const day = tzDayStart(tz, now);
+    const week = tzDayStart(tz, now, -6);
+    const curve = statRows(stats?.five?.[flueId], "mean");
+    // The last 7 days from their 5-minute maxima, the older fires from the hourly ones; a wood fire's loads are the
+    // times the flue rose again over the reload line after falling under it.
+    const recent = fireSessions(statRows(stats?.five?.[flueId], "max"), lit).map((f) => ({ ...f, loads: wood ? loadsOf(curve, f, reload) : 0 }));
+    const older = fireSessions(statRows(stats?.hours?.[flueId], "max").filter((r) => r.end <= week), lit);
+    const burning = flue != null ? flue > lit : m.stove?.phase === "burning" || m.stove?.phase === "ignition";
+    const fires = [...older, ...recent];
+    // The fire going on: the last one, while the flue is hot and its statistics end less than 2 hours ago.
+    const open = burning && fires.length > 0 && now - fires[fires.length - 1].end <= 2 * 3600000;
+    const current = open ? { ...fires[fires.length - 1], end: now } : null;
+    // Without statistics: lit when the stove's status or the flue sensor last changed.
+    let litAt = current?.start ?? null;
+    if (burning && litAt == null) litAt = Date.parse((this._st(z.ent.stove_status) || flueSt)?.last_changed) || null;
+    const all = open ? [...fires.slice(0, -1), current] : fires;
+    // The room when the fire was lit: its 5-minute mean then.
+    const before = litAt != null ? statRows(stats?.five?.[z.ent.indoor_temp], "mean").filter((r) => r.start <= litAt).pop() : null;
+    const warmed = burning && before && m.cur != null ? m.cur - before.v : null;
+    // The last 7 days, today last: the fires lit that day and the time they burnt.
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const from = tzDayStart(tz, now, i - 6);
+      const to = tzDayStart(tz, now, i - 5);
+      const list = all.filter((f) => f.start >= from && f.start < to);
+      return { from, n: list.length, ms: burnt(list), today: i === 6 };
+    });
+    const season = all.filter((f) => f.start >= seasonStart(tz, now));
+    // Tonight's curve starts on the hour before the first fire of the day (half an hour ahead), or at midnight.
+    const first = all.find((f) => f.end > day);
+    const hour = 3600000;
+    const from = first ? Math.max(day, Math.floor((Math.max(first.start, day) - hour / 2 - day) / hour) * hour + day) : day;
+    return {
+      unit, lit, reload, flue, wood, burning, litAt, warmed, curve: curve.filter((r) => r.start >= from), from, now, days,
+      known: !!(stats && (stats.five || stats.hours)) && fires.length + curve.length > 0,
+      season: { n: season.length, ms: burnt(season), last: season.filter((f) => f !== current).reverse().slice(0, 2) },
+      sweep: sweepDue(sweepDate(this._hass, c.chimney_sweep, tz), c.sweep_every, now, tz),
+    };
+  }
+
+  // A time of day in Home Assistant's time zone, 12 or 24 hours as its profile says.
+  _clock(t) {
+    const tf = this._hass.locale?.time_format;
+    const cycle = tf === "24" ? { hourCycle: "h23" } : tf === "12" ? { hourCycle: "h12" } : {};
+    try {
+      return new Intl.DateTimeFormat(this._locale(), { hour: "2-digit", minute: "2-digit", ...cycle, timeZone: this._hass.config?.time_zone || undefined }).format(t);
+    } catch {
+      return new Date(t).toTimeString().slice(0, 5);
+    }
+  }
+
+  _dayLabel(t, opts) {
+    try {
+      return new Intl.DateTimeFormat(this._locale(), { ...opts, timeZone: this._hass.config?.time_zone || undefined }).format(t);
+    } catch {
+      return new Date(t).toDateString();
+    }
+  }
+
+  // A count in words, by the language's plural rules (`key_one`, `key_few`… else `key_other`).
+  _plural(key, n) {
+    let cat = "other";
+    try {
+      cat = new Intl.PluralRules(this._locale()).select(n);
+    } catch {
+      // The other form.
+    }
+    const vars = { n: fmtNum(this._locale(), n, 0) };
+    const text = this._t(`${key}_${cat}`, vars);
+    return text === `${key}_${cat}` ? this._t(`${key}_other`, vars) : text;
+  }
+
+  // A burning time, short: "2 h 14", "45 min", "96 h" (whole hours from 10 hours on).
+  _burnt(ms) {
+    const n = Math.round(ms / 60000);
+    const h = Math.floor(n / 60);
+    const mn = n % 60;
+    if (!h) return `${n} min`;
+    return h >= 10 || !mn ? `${Math.round(n / 60)} h` : `${h} h ${String(mn).padStart(2, "0")}`;
+  }
+
+  // A figure of the fire: its label, its value (in the zone's color for the flue) and a line under it.
+  _fireTile(label, value, sub, ent, hot) {
+    if (value == null || value === "") return "";
+    return `<div class="ftile${hot ? " hot" : ""}"${ent ? ` data-entity="${esc(ent)}" role="button" tabindex="0"` : ""}><span class="fl">${esc(label)}</span><span class="fv">${esc(value)}</span>${sub ? `<span class="fs">${esc(sub)}</span>` : ""}</div>`;
+  }
+
+  // A part of the fires' section: its title in capitals, a figure on its right.
+  _fireHead(label, right) {
+    return `<div class="fhead"><span>${esc(label)}</span>${right ? `<span>${esc(right)}</span>` : ""}</div>`;
+  }
+
+  // Tonight's flue, from the hour before the fire to now: its 5-minute means as an area.
+  _flueCurve(f) {
+    const pts = f.curve;
+    if (pts.length < 2) return "";
+    const W = 332;
+    const H = 56;
+    const span = Math.max(f.now - f.from, 3600000);
+    const top = Math.max(f.lit * 4, ...pts.map((r) => r.v), f.flue ?? 0) * 1.15;
+    const xy = (r) => `${(((Math.min(r.start + 150000, f.now) - f.from) / span) * W).toFixed(1)},${(H - (Math.max(0, r.v) / top) * H).toFixed(1)}`;
+    const line = pts.map(xy).join(" ");
+    const x0 = (((pts[0].start + 150000 - f.from) / span) * W).toFixed(1);
+    const x1 = (((Math.min(pts[pts.length - 1].start + 150000, f.now) - f.from) / span) * W).toFixed(1);
+    const temp = `${fmtNum(this._locale(), f.reload, 0)} ${f.unit}`;
+    return `${this._fireHead(this._t("fire_today"))}<div class="fbox fcurve"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polygon class="fa" points="${x0},${H} ${line} ${x1},${H}"/><polyline class="fln" points="${line}"/></svg>
+      <div class="fx"><span>${esc(this._clock(f.from))}</span>${f.wood ? `<span>${esc(this._t("fire_reload_line", { t: temp }))}</span>` : ""}<span>${esc(this._t("fire_now"))}</span></div></div>`;
+  }
+
+  // The last 7 days: a bar a day, as long as the fires burnt, today's in the zone's color.
+  _fireWeek(f) {
+    const n = f.days.reduce((s, d) => s + d.n, 0);
+    const ms = f.days.reduce((s, d) => s + d.ms, 0);
+    const max = Math.max(...f.days.map((d) => d.ms), 3600000);
+    const cols = f.days
+      .map((d) => `<div class="fd${d.today ? " today" : ""}" title="${esc(`${this._dayLabel(d.from, { weekday: "long" })} · ${this._plural("fire_n", d.n)} · ${this._burnt(d.ms)}`)}"><div class="fb"><i style="height:${d.ms ? Math.max(3, Math.round((d.ms / max) * 36)) : 0}px"></i></div><span>${esc(this._dayLabel(d.from, { weekday: "short" }))}</span></div>`)
+      .join("");
+    return `${this._fireHead(this._t("fire_week"), `${this._plural("fire_n", n)} · ${this._burnt(ms)}`)}<div class="fweek">${cols}</div>`;
+  }
+
+  // The chimney sweep: due in N days (in the warning color within a month, overdue in red), every year or N months,
+  // the bar the time gone since the last one.
+  _fireSweep(f) {
+    const s = f.sweep;
+    if (!s) return "";
+    const ent = /^[a-z_]+\.\w+$/.test(String(this._config.chimney_sweep || "")) ? this._config.chimney_sweep : "";
+    let when;
+    try {
+      when = new Intl.RelativeTimeFormat(this._locale(), { numeric: "auto" }).format(s.days, "day");
+    } catch {
+      when = String(s.days);
+    }
+    const text = this._t(s.days < 0 ? "fire_sweep_over" : "fire_sweep_due", { when });
+    const date = this._dayLabel(s.next, { day: "numeric", month: "short" });
+    const sub = s.months === 12 ? this._t("fire_sweep_year", { date }) : this._t("fire_sweep_every", { n: s.months, date });
+    return `${this._fireHead(this._t("fire_sweep"))}<div class="fbox fsweep${s.days <= 30 ? " low" : ""}${s.days < 0 ? " over" : ""}"${ent ? ` data-entity="${esc(ent)}" role="button" tabindex="0"` : ""}><div class="fsl"><b>${esc(text)}</b><span>${esc(sub)}</span></div><div class="ftrack"><i style="width:${Math.round(Math.min(1, s.frac) * 100)}%"></i></div></div>`;
+  }
+
+  // The season since 1 September, folded by default: its fires, hours and wood, then the last two fires.
+  _fireSeason(f) {
+    const loc = this._locale();
+    const closed = this._isCollapsed("season");
+    const sum = `${this._plural("fire_n", f.season.n)} · ${this._burnt(f.season.ms)}`;
+    const head = `<div class="section-title toggle-section fseason" role="button" tabindex="0" data-action="toggle_section" data-section="season" aria-expanded="${!closed}">${svgIcon("chevron", "chevron")}<span>${esc(this._t("sec_season"))}</span><span class="fsum">${esc(sum)}</span></div>`;
+    if (closed) return head;
+    const per = Number(this._config.wood_per_hour);
+    const amount = per > 0 ? (f.season.ms / 3600000) * per : null;
+    const woodText = amount != null ? `≈ ${fmtNum(loc, amount, amount < 10 ? 1 : 0)} ${this._config.wood_unit || "kg"}` : null;
+    const rows = f.season.last
+      .map((s) => {
+        const loads = s.loads > 1 ? ` · ${this._plural("fire_loads", s.loads)}` : "";
+        return `<div class="frow"><span class="fi">${svgIcon("fire")}</span><span class="fm"><b>${esc(this._dayLabel(s.start, { weekday: "long" }))}</b><span>${esc(`${this._clock(s.start)} – ${this._clock(s.end)}${loads}`)}</span></span><b>${esc(this._burnt(s.end - s.start))}</b></div>`;
+      })
+      .join("");
+    return `${head}<div class="ftiles">${this._fireTile(this._t("fire_s_fires"), fmtNum(loc, f.season.n, 0))}${this._fireTile(this._t("fire_s_hours"), this._burnt(f.season.ms))}${this._fireTile(this._t("fire_s_wood"), woodText)}</div>${rows ? `<div class="frows">${rows}</div>` : ""}`;
+  }
+
+  // A wood stove's or a fireplace's fires: the flue, the room and when it was lit; tonight's flue; the last 7 days; the
+  // chimney sweep; and the season, folded.
+  _fireSection(m) {
+    const f = m.fire || this._fireModel(m);
+    // A stove with a thermostat shows its fires once the recorder has some (its stove section has the flue now).
+    if (!m.fireplace && !f.known) return "";
+    const z = m.z;
+    const loc = this._locale();
+    const flueSub = !f.burning ? this._t("fire_out") : f.wood && f.flue != null && f.flue < f.reload ? this._t("fire_reload") : this._t("fire_good");
+    const warmed = f.warmed != null ? this._t("fire_warmed", { t: `${f.warmed >= 0 ? "+" : "−"}${fmtNum(loc, Math.abs(f.warmed), 1)}` }) : "";
+    const lastFire = !f.burning ? f.season.last[0] : null;
+    const tiles = [
+      this._fireTile(this._t("fire_flue"), f.flue == null ? null : `${fmtNum(loc, f.flue, 0)} ${f.unit}`, flueSub, z.ent.flue_gas, f.burning),
+      this._fireTile(this._t("fire_room"), m.cur != null ? this._temp(m.cur) : null, warmed, z.ent.indoor_temp),
+      f.litAt != null
+        ? this._fireTile(this._t("fire_lit_at"), this._clock(f.litAt))
+        : lastFire
+          ? this._fireTile(this._t("fire_last"), lastFire.start >= tzDayStart(this._hass.config?.time_zone, f.now) ? this._clock(lastFire.end) : this._dayLabel(lastFire.end, { weekday: "short" }), this._burnt(lastFire.end - lastFire.start))
+          : "",
+    ].join("");
+    const history = f.known ? `${this._flueCurve(f)}${this._fireWeek(f)}` : "";
+    return `<div class="section fires" style="--hc-color:${m.color}">${tiles ? `<div class="ftiles">${tiles}</div>` : ""}${history}${this._fireSweep(f)}${f.known ? this._fireSeason(f) : ""}</div>`;
   }
 
   // A level pressed (a stove's power or fan speed): the button shows it is taken into account (`pending`) until the
@@ -2170,7 +2417,7 @@ export class HeatingMiniCard extends HeatingCard {
     }
     return (
       `${this._styles(m.color, MINI_STYLE)}<ha-card class="mini${this._timer ? " dialog-open" : ""}">` +
-      this._header(c.title || c.name || z.name, this._illustrated() ? m.presetText : "", summary, m) +
+      this._header(c.title || c.name || z.name, this._illustrated() ? [m.presetText, m.fireSub].filter(Boolean).join(" · ") : "", summary, m) +
       `<div class="content">${this._illustrated() ? "" : this._picture(m)}<div class="info">${lines.join("")}${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}</div>` +
       `${btns.length ? `<div class="mcontrols">${btns.join("")}</div>` : ""}</div>${this._timerHtml()}</ha-card>`
     );

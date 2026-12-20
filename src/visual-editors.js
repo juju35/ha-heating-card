@@ -69,7 +69,7 @@ export class HeatingCardEditor extends HTMLElement {
 
   // The unfolded mini card is the full card: its editor offers the full card's options too, plus the detail button.
   _defaults() {
-    const d = { show_title: true, show_subtitle: true, show_controls: true, show_presets: true, show_options: true, show_sensors: true, show_alerts: true, show_pilot_wire: true, show_schedule: true };
+    const d = { show_title: true, show_subtitle: true, show_controls: true, show_presets: true, show_options: true, show_sensors: true, show_alerts: true, show_pilot_wire: true, show_schedule: true, show_fires: true };
     if (this.constructor.mini) d.zoom = true;
     return d;
   }
@@ -201,6 +201,7 @@ export class HeatingOverviewCardEditor extends HeatingCardEditor {
       show_alerts: true,
       show_pilot_wire: true,
       show_schedule: true,
+      show_fires: true,
       // The full card a zone unfolds into.
       show_controls: true,
       show_presets: true,

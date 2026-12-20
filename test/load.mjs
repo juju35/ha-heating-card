@@ -20,7 +20,8 @@ const fakeRoot = () => ({
   },
 });
 
-export const load = () => {
+// `now`: the sandbox's clock stands still at that moment (Date.now() and new Date()).
+export const load = ({ now } = {}) => {
   const registry = new Map();
   class HTMLElement {
     attachShadow() {
@@ -47,7 +48,14 @@ export const load = () => {
     HTMLElement,
     CustomEvent,
     Intl,
-    Date,
+    Date: now == null ? Date : class extends Date {
+      constructor(...a) {
+        super(...(a.length ? a : [now]));
+      }
+      static now() {
+        return now;
+      }
+    },
     console: { info() {}, warn() {} },
     customElements: { get: (t) => registry.get(t), define: (t, c) => registry.set(t, c) },
     document: {
@@ -69,7 +77,7 @@ export const load = () => {
     ({ STRINGS, ICONS, stateCount, pilotMode, presetKey, presetIcon, isThermostat, isPilotSelect, discoverZones, isFanOnly, zonesOf, HEATING_DEVICE, weekOf, fetchWeek, schedulerWeek, weekNow, slotMinutes, schedulersFor, guessVariant, stovePhase, lang, intlLocale, pilotEnergyOf, pilotPowerOf, priceOf, kwhOf, normZone,
        HeatingCard: customElements.get("heating-card"), HeatingMiniCard: customElements.get("heating-mini-card"),
        HeatingCardEditor: customElements.get("heating-card-editor"), HeatingMiniCardEditor: customElements.get("heating-mini-card-editor"),
-       HeatingOverviewCard: customElements.get("heating-overview-card"), HeatingOverviewCardEditor: customElements.get("heating-overview-card-editor"), window, SCHEDULES, ENERGY, dayKey, sharedDevices, BRAND_LOGOS })`,
+       HeatingOverviewCard: customElements.get("heating-overview-card"), HeatingOverviewCardEditor: customElements.get("heating-overview-card-editor"), window, SCHEDULES, ENERGY, dayKey, sharedDevices, BRAND_LOGOS, fireSessions, loadsOf, statRows, sweepDue, sweepDate, seasonStart, tzDayStart, inUnit })`,
     sandbox,
   );
 };

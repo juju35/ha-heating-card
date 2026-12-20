@@ -150,6 +150,54 @@ export const BASE_STYLE = `${ART_STYLE}
   .stile .sl { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .stile .sl .icon { width: 14px; height: 14px; flex: none; }
   .stile .sv { font-size: 16px; font-weight: 500; }
+  /* A wood stove's or a fireplace's fires: three figures (the flue in the zone's color), each part under a title in
+     capitals with a figure on its right, tonight's flue as an area, the last 7 days as bars (today's in full color),
+     the chimney sweep's bar, and the season's chevron title on the left (folded: rotated). */
+  .fires { gap: 10px; }
+  .fires .fbox, .fires .ftile { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; }
+  .ftiles { display: flex; gap: 8px; }
+  .ftile { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 8px 10px; }
+  .ftile[data-entity] { cursor: pointer; }
+  .ftile .fl, .ftile .fs { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ftile .fs { margin-top: 1px; }
+  .ftile .fv { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ftile.hot .fv { color: var(--hc-color); }
+  .fhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 2px 2px -2px; font-size: 12px; color: var(--secondary-text-color); }
+  .fhead span:first-child { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .fhead span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fcurve { padding: 8px; }
+  .fcurve svg { display: block; width: 100%; height: 56px; }
+  .fcurve .fa { fill: var(--hc-color); opacity: .12; }
+  .fcurve .fln { fill: none; stroke: var(--hc-color); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .fcurve .fx { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--secondary-text-color); }
+  .fweek { display: flex; gap: 4px; }
+  .fweek .fd { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+  .fweek .fb { width: 100%; height: 36px; display: flex; align-items: flex-end; }
+  .fweek .fb i { display: block; width: 100%; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--hc-color) 40%, transparent); }
+  .fweek .today .fb i { background: var(--hc-color); }
+  .fweek span { font-size: 10.5px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .fsweep { padding: 10px; }
+  .fsweep[data-entity] { cursor: pointer; }
+  .fsweep .fsl { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-bottom: 6px; }
+  .fsweep .fsl span { color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fsweep .ftrack { height: 8px; border-radius: 4px; background: var(--divider-color, rgba(127,127,127,.2)); overflow: hidden; }
+  .fsweep .ftrack i { display: block; height: 100%; border-radius: 4px; background: var(--hc-color); }
+  .fsweep.low .ftrack i { background: var(--hc-warn); }
+  .fsweep.over .ftrack i { background: var(--hc-crit); }
+  .fsweep.over .fsl b { color: var(--hc-crit); }
+  .section-title.fseason { gap: 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; margin: 2px 0 -2px; }
+  .section-title.fseason .chevron { margin-left: 0; width: 18px; height: 18px; }
+  .section-title.fseason .fsum { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 400; }
+  .frows { display: flex; flex-direction: column; margin-top: -2px; }
+  .frow { display: flex; align-items: center; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.12)); }
+  .frow:last-child { border-bottom: 0; }
+  .frow .fi { width: 30px; height: 30px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center;
+              background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent); color: var(--secondary-text-color); }
+  .frow .fi .icon { width: 17px; height: 17px; }
+  .frow .fm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .frow .fm b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .frow .fm span { font-size: 11.5px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .frow > b { font-size: 13px; white-space: nowrap; }
   .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 1px 8px 1px 5px; border-radius: 12px;
           background: var(--secondary-background-color, rgba(128,128,128,.12)); color: var(--secondary-text-color); white-space: normal;
           max-width: 100%; box-sizing: border-box; overflow: hidden; }

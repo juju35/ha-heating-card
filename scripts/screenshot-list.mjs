@@ -1,7 +1,7 @@
 // The README screenshots (PNG) and animations (GIF) rendered by scripts/screenshots.mjs.
 // Every capture has a twin in the other theme ("-dark" for a light capture, "-light" for a dark one)
 // that shows exactly the same state: only the theme differs (checked by test/screenshots.test.mjs).
-import { boost, pilotComfort, pilotEco, valveHeating } from "./mock-states.mjs";
+import { boost, FIRE_NOW, pilotComfort, pilotEco, valveHeating } from "./mock-states.mjs";
 
 const twins = (file, rest) => [
   { file, theme: "light", ...rest },
@@ -9,6 +9,13 @@ const twins = (file, rest) => [
 ];
 // A tab of the full card, as a click on it.
 const zone = (i) => [`[data-action="zone"][data-zone="${i}"]`];
+// A wood stove with no integration: its flue probe and the room's sensor, drawn as a stove; swept on 30 January.
+const WOOD_STOVE = {
+  zones: [{ name: "Wood stove", illustration: "stove", temperature: "sensor.poele_bois_piece", entities: { flue_gas: "sensor.poele_bois_fumees" } }],
+  chimney_sweep: "2026-01-30",
+  wood_per_hour: 0.0125,
+  wood_unit: "stere",
+};
 const BATHROOM = { pilot_wire: "select.salle_de_bain_seche_serviettes", name: "Bathroom", temperature: "sensor.salle_de_bain_temperature", humidity: "sensor.salle_de_bain_humidite" };
 
 export const shots = [
@@ -22,6 +29,10 @@ export const shots = [
   ...twins("card-pilot-wire", { type: "heating-card", width: 460, config: {}, clicks: zone(3) }),
   // A pellet stove as a zone: burning at power 3 of 5, its phases, pellets, flue gas, fan and ignitions.
   ...twins("card-stove", { type: "heating-card", width: 460, config: { entity: "climate.poele_granules" } }),
+  // A wood stove's fires, on a Sunday evening: the flue, the room and when it was lit, tonight's flue, the last 7 days'
+  // fires and the chimney sweep, the season folded; then the season unfolded (its fires, hours, wood, last fires).
+  ...twins("card-fires", { type: "heating-card", width: 380, config: WOOD_STOVE, now: FIRE_NOW }),
+  ...twins("card-fires-season", { type: "heating-card", width: 380, config: { ...WOOD_STOVE, expanded: ["season"] }, now: FIRE_NOW }),
   // The other heat sources as zones: underfloor heating (floor temperature), a towel rail on Boost, a pellet boiler
   // burning (phases, hopper, flow and return), a gas boiler firing (flow, return, modulation, pressure) and an oil
   // boiler with its tank.
