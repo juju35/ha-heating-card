@@ -4,7 +4,7 @@ export default {
   zone: "Zone",
   st_heating: "Chauffe",
   st_preheating: "Préchauffage",
-  st_idle: "En veille",
+  st_idle: "Au repos",
   st_off: "Arrêt",
   st_paused: "En pause",
   st_unavailable: "Indisponible",
