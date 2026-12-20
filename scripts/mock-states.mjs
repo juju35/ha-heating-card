@@ -141,6 +141,13 @@ sensor("sensor.chaudiere_fioul_flow_temperature", "chaudiere_fioul", "62", "°C"
 sensor("sensor.chaudiere_fioul_fuel_level", "chaudiere_fioul", "48", "%", "Oil boiler Tank level", { platform: "ems_esp", translation_key: "fuel_level" });
 entity("binary_sensor.chaudiere_fioul_burner", "chaudiere_fioul", "on", { friendly_name: "Oil boiler Burner" }, { platform: "ems_esp", translation_key: "burner_active" });
 
+// Den: a wood stove with no integration of its own, a flue probe on its pipe and the room's sensor (both hidden from
+// discovery: its captures make it a zone, `illustration: stove`). Its captures are taken on a Sunday evening, FIRE_NOW.
+area("den", "Den", "ground_floor");
+device("poele_bois", "Wood stove", "Flue thermometer", "den");
+sensor("sensor.poele_bois_fumees", "poele_bois", "245", "°C", "Wood stove Flue", { platform: "esphome", hidden: true }, { device_class: "temperature" });
+sensor("sensor.poele_bois_piece", "poele_bois", "21.5", "°C", "Den Temperature", { platform: "esphome", hidden: true }, { device_class: "temperature" });
+
 // Office: a thermostat turned off.
 device("thermo_bureau", "Office thermostat", "Smart thermostat", "office");
 entity("climate.bureau_thermostat", "thermo_bureau", "off", {
@@ -184,10 +191,63 @@ export const energyToday = { "sensor.salon_radiateur_energy": 3.1, "sensor.salle
 // its last 5-minute statistic (its state now, so nothing is added to the change).
 export const statistics = (msg, st = states) => {
   if (msg.type === "recorder/statistic_during_period") return { change: energyToday[msg.statistic_id] ?? null };
+  // The flue's and the room's means and maxima: the wood stove's fires, nothing recorded for the others.
+  if (msg.types?.includes("max")) return msg.statistic_ids.some((x) => x.startsWith("sensor.poele_bois")) ? fireStatistics(msg) : Object.fromEntries(msg.statistic_ids.map((x) => [x, []]));
   const id = msg.statistic_ids[0];
   const s = st[id];
   const v = Number(s?.state) / (s?.attributes.unit_of_measurement === "Wh" ? 1000 : 1);
   return { [id]: s ? [{ start: 0, end: 0, state: v }] : [] };
+};
+
+// The wood stove's fires (UTC, the captures' time zone), seen at FIRE_NOW, a Sunday at 19:54: 28 fires of 2 or 3 hours
+// from October (hourly statistics only, like the recorder's after 10 days), then the last 7 days, 5-minute statistics:
+// two fires on Monday, Tuesday and Thursday, Saturday's long one with 3 loads, and tonight's, lit at 17:40.
+export const FIRE_NOW = "2026-12-20T19:54:00Z";
+const at = (s) => Date.parse(`${s}:00Z`);
+const H = 3600000;
+const fires = [
+  ...Array.from({ length: 28 }, (_, i) => {
+    const start = at("2026-10-01T18:00") + i * 2 * 24 * H + (i % 3 === 0 ? 24 * H : 0);
+    return { start, end: start + (i < 17 ? 3 : 2) * H, loads: [start], hourly: true };
+  }),
+  ...[["14T07:00", "14T07:30"], ["14T18:20", "14T20:00"], ["15T07:00", "15T08:00"], ["15T18:30", "15T20:30"], ["16T19:00", "16T19:40"], ["17T07:10", "17T08:05"], ["17T19:00", "17T20:00"], ["18T18:00", "18T22:45"], ["19T15:10", "19T23:30", ["19T18:00", "19T21:00"]], ["20T17:40", "20T19:54", [], 300, 352]].map(
+    ([a, b, more = [], decay = more.length ? 120 : 600, peak = 280]) => ({ start: at(`2026-12-${a}`), end: at(`2026-12-${b}`), loads: [at(`2026-12-${a}`), ...more.map((x) => at(`2026-12-${x}`))], decay, peak }),
+  ),
+];
+// The flue at t: 20 °C cold, rising after each load and slowly falling, under 60 °C once the fire is out.
+const flueAt = (t) => {
+  const f = fires.find((x) => t >= x.start && t < x.end + 3 * H);
+  if (!f) return 20;
+  if (t >= f.end) return 20 + 38 * Math.exp(-(t - f.end) / 1800000);
+  const load = f.loads.filter((l) => l <= t).pop();
+  const tau = (t - load) / 60000;
+  return Math.max(62, 20 + (f.peak || 280) * (1 - Math.exp(-tau / 12)) * Math.exp(-tau / (f.decay || 600)));
+};
+// The room: 18.3 °C, warming by 3.2 °C from 17:40 tonight.
+const roomAt = (t) => 18.3 + Math.max(0, Math.min(1, (t - at("2026-12-20T17:40")) / (134 * 60000))) * 3.2;
+// The recorder's 5-minute and hourly statistics of the flue and the room (mean and max of each period).
+export const fireStatistics = (msg, now = Date.parse(FIRE_NOW)) => {
+  const step = msg.period === "hour" ? H : 300000;
+  const out = {};
+  for (const id of msg.statistic_ids) {
+    const fn = id === "sensor.poele_bois_piece" ? roomAt : flueAt;
+    const rows = [];
+    for (let s = Math.ceil(Date.parse(msg.start_time) / step) * step; s + step <= now + step && s < now; s += step) {
+      const end = Math.min(s + step, now);
+      const hourly = fires.find((f) => f.hourly && s < f.end && end > f.start);
+      const vals = [];
+      for (let t = s; t < end; t += 60000) vals.push(fn(t));
+      if (step === H && fn === flueAt && fires.some((f) => f.hourly && s < f.end + 3 * H && end > f.start)) {
+        // The older fires, as hourly statistics only: hot through the hours they burnt.
+        const v = hourly ? 190 : 30;
+        rows.push({ start: s, end, mean: v, max: v });
+        continue;
+      }
+      rows.push({ start: s, end, mean: vals.reduce((a, b) => a + b, 0) / vals.length, max: Math.max(...vals) });
+    }
+    out[id] = rows;
+  }
+  return out;
 };
 
 // Patches of the mock states for the animated states.
