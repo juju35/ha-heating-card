@@ -1539,3 +1539,27 @@ test("reconfiguring a card keeps queued taps only for the same thermostat and ta
     assert.deepEqual(plain(c.calls), [expected]);
   }
 });
+
+test("full and mini cards compare compatible targets and show preheating once (#85)", () => {
+  const entity = "climate.salon_thermostat";
+  const config = { entity, scheduled_temperature: "sensor.plan", preheating_active: "binary_sensor.warm" };
+  for (const Card of [hc.HeatingCard, hc.HeatingMiniCard]) {
+    const hass = mockHass();
+    const st = hass.states[entity];
+    hass.states[entity] = { ...st, attributes: { ...st.attributes, temperature: 21, hvac_action: "preheating" } };
+    hass.states["binary_sensor.warm"] = { state: "on", attributes: {} };
+    const c = card(config, hass, Card);
+    for (const unit of ["°F", "%", "°C"]) {
+      hass.states["sensor.plan"] = { state: "17", attributes: { unit_of_measurement: unit } };
+      c.hass = hass;
+      assert.equal(html(c).includes("Scheduled target 17 °C"), unit === "°C");
+      assert.equal(html(c).match(/>Preheating</g)?.length, 1);
+    }
+    assert.match(html(c), /→ 21 °C/);
+    hass.states[entity] = { ...st, attributes: { ...st.attributes, hvac_action: "heating" } };
+    c.hass = hass;
+    assert.equal(html(c).match(/>Preheating</g)?.length, 1);
+    c.disconnectedCallback();
+    assert.deepEqual(c.calls, []);
+  }
+});

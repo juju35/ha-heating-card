@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.22.0 - Unreleased
+
+### Features
+- Show a zone’s scheduled target when it differs from the active target and identify automatic preheating with an optional binary sensor (#85).
+
 ## 1.21.0 - 2026-12-21
 
 ### Features

@@ -374,7 +374,9 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       });
       more.push(`<span class="tline">${svgIcon("pilot")}<span class="pws">${icons.join("")}</span></span>`);
     }
-    for (const [icon, text] of [["target", m.targetNotice], ["timer", m.overrideText]]) {
+    // Compact tiles hide the status row. Keep native preheating visible there too.
+    const preheat = m.preheatingText || (c.compact && m.nativePreheat ? m.status : "");
+    for (const [icon, text] of [["target", m.targetNotice], ["calendar", m.scheduledText], ["radiator", preheat], ["timer", m.overrideText]]) {
       if (text) more.push(`<span class="tline notice">${svgIcon(icon)}<span>${esc(text)}</span></span>`);
     }
     // The zone's radiators' energy today, beside their orders.
@@ -386,12 +388,12 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     }
     const heat = cls.includes("active") ? '<svg class="heat" viewBox="0 0 30 44" aria-hidden="true"><path d="M6 40q-2.5-3 0-6t0-6"/><path d="M15 40q-2.5-3 0-6t0-6"/><path d="M24 40q-2.5-3 0-6t0-6"/></svg>' : "";
     const open = c.detail !== "none";
-    const label = `${z.name}: ${[m.cur != null ? this._temp(m.cur) : "", status, m.targetNotice, m.overrideText, ...m.alerts.map((a) => a[1])].filter(Boolean).join(", ")}`;
+    const label = `${z.name}: ${[m.cur != null ? this._temp(m.cur) : "", m.scheduledText && this._targetText(m), status, m.targetNotice, m.scheduledText, m.preheatingText, m.overrideText, ...m.alerts.map((a) => a[1])].filter(Boolean).join(", ")}`;
     return (
       `<div class="${cls.join(" ")}" style="--zc:${m.color}"${open ? ` role="button" tabindex="0" data-action="open" data-zone="${i}"` : ""} aria-label="${esc(label)}">${heat}` +
       `${this._tileLook(m, icon)}${c.compact && m.alerts.length ? '<span class="adot"></span>' : ""}</div>` +
       `<span class="sdot${m.alerts.length ? " warn" : m.online && (m.on || m.heating) ? " on" : ""}" aria-hidden="true"></span>` +
-      `<div class="tname">${esc(z.name)}</div><div class="ttemp">${temp}${target}</div><div class="tsub">${esc(status)}</div>` +
+      `<div class="tname">${esc(z.name)}</div><div class="ttemp${m.scheduledText ? " compare" : ""}">${temp}${target}</div><div class="tsub">${esc(status)}</div>` +
       `<div class="tmore">${more.join("")}</div></div>`
     );
   }

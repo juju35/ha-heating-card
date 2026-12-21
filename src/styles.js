@@ -585,7 +585,7 @@ export const OVERVIEW_STYLE = `
   .compact .tile:has(.tpic) { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 4px 16px 4px 4px; }
   .compact .tbadge.tpic, .compact .tpic .picture { width: 30px; height: 35px; }
   .compact .ttemp b { font-size: 14px; }
-  .compact .ttemp small, .compact .tsub, .compact .tmore, .compact .heat { display: none; }
+  .compact .ttemp:not(.compare) small, .compact .tsub, .compact .tmore, .compact .heat { display: none; }
   .compact .tile:has(.notice) { grid-template-areas: "ic name temp" "more more more"; }
   .compact .tmore:has(.notice) { display: flex; }
   .compact .tmore > :not(.notice) { display: none; }

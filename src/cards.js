@@ -536,7 +536,7 @@ export class HeatingCard extends HTMLElement {
 
   // Every entity the card shows, for the render signature.
   _ids(zones) {
-    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || []), z.target_entity, z.override_until, z.override_active, z.heating_entity, ...listOf(z.info).map((x) => (typeof x === "object" ? x.entity : x))]).filter(Boolean);
+    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || []), z.target_entity, z.override_until, z.override_active, z.scheduled_temperature, z.preheating_active, z.heating_entity, ...listOf(z.info).map((x) => (typeof x === "object" ? x.entity : x))]).filter(Boolean);
   }
 
   // ── Render loop: only when something shown changed (Home Assistant replaces a state object when it changes) ──
@@ -828,7 +828,23 @@ export class HeatingCard extends HTMLElement {
     // Chips: an open window, a low battery, the valve, humidity, outdoor temperature and power (as in
     // ha-climate-air-card), each only if found.
     const e = z.ent;
-    if (z.override_until && (!z.override_active || this._st(z.override_active)?.state === "on")) {
+    if (z.scheduled_temperature && m.on && m.target != null) {
+      const sensor = this._st(z.scheduled_temperature);
+      const unit = sensor?.attributes?.unit_of_measurement;
+      const scheduled = sensor?.state?.trim() ? Number(sensor.state) : NaN;
+      if ((!unit || unit === this._unit()) && Number.isFinite(scheduled) && this._temp(scheduled) !== this._temp(m.target)) {
+        m.scheduledText = this._t("scheduled_temperature", { temp: this._temp(scheduled) });
+        m.chips.push(this._chip("calendar", m.scheduledText, "", z.scheduled_temperature));
+      }
+    }
+    const preheating = z.preheating_active && this._st(z.preheating_active)?.state === "on";
+    m.nativePreheat = preheating && m.status === this._t("st_preheating");
+    if (preheating && !m.nativePreheat) {
+      m.preheatingText = this._t("st_preheating");
+      m.chips.push(this._chip("radiator", m.preheatingText, "notice", z.preheating_active));
+    }
+    // A schedule boundary during preheating is only an override if explicitly confirmed.
+    if (z.override_until && (z.override_active ? this._st(z.override_active)?.state === "on" : !preheating)) {
       const raw = this._st(z.override_until)?.state;
       // Only absolute timestamps: a local date would depend on the browser's time zone.
       const end = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i.test(raw) ? Date.parse(raw) : NaN;
@@ -1394,6 +1410,8 @@ export class HeatingCard extends HTMLElement {
     const m = models[this._zone];
     const summary = this._summary(models);
     const c = this._config;
+    // With multiple zones the header reports the whole home, not the selected thermostat.
+    if (models.length > 1 && m.nativePreheat && m.cur != null) m.chips.push(this._chip("radiator", m.status, "notice", m.z.preheating_active));
     const title = c.title || c.name || (zones.length === 1 ? zones[0].name : this._t("title"));
     // One zone: its name under a title of your own, and its preset (as the climate-air thermostat card's area · preset).
     // A top-level `name` is the zone's name too: the area then stands under it, never the title again.
@@ -2466,7 +2484,7 @@ export class HeatingMiniCard extends HeatingCard {
   _row(m, i) {
     const z = m.z;
     const loc = this._locale();
-    const sub = [m.status, m.targetNotice, m.overrideText].filter(Boolean);
+    const sub = [m.status, m.targetNotice, m.scheduledText, m.preheatingText, m.overrideText].filter(Boolean);
     if (m.presetText && !m.pilot) sub.push(m.presetText);
     const alert = m.chips.find((x) => x.includes("chip warn"));
     const alertText = alert ? alert.match(/title="([^"]*)"/)?.[1] : "";
@@ -2491,6 +2509,8 @@ export class HeatingMiniCard extends HeatingCard {
       lines.push(`<div class="line">${svgIcon("thermometer")}<span><b>${esc(this._temp(m.cur))}</b>${esc(target)}</span></div>`);
     } else lines.push(`<div class="line">${svgIcon(m.pilot ? PILOT_ICONS[m.pilot] : "radiator")}<span><b>${esc(m.status)}</b></span></div>`);
     if (m.targetNotice) lines.push(this._line("target", m.targetNotice));
+    if (m.scheduledText) lines.push(this._line("calendar", m.scheduledText));
+    if (m.preheatingText) lines.push(this._line("radiator", m.preheatingText));
     if (m.overrideText) lines.push(this._line("timer", m.overrideText));
     if (m.presetText) lines.push(this._line(presetIcon(m.preset || (m.manual ? "manual" : "")), m.presetText));
     // The pilot wire radiators' energy today, and its cost with `price`.

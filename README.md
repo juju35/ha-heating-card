@@ -320,6 +320,8 @@ The `zones` option works on the overview too: its zones are then the ones shown,
 | `illustration` | `auto` | `dial` (round wall thermostat), `radiator`, `valve` (radiator valve), `stove` (pellet or wood stove), `floor` (underfloor heating), `towel` (towel rail), `pellet_boiler`, `gas_boiler` or `oil_boiler`; `auto` picks one from the integration, the device model and name, `radiator` for a pilot wire zone |
 | `icon` | — | An `mdi:` icon instead of the illustration |
 | `heating_from` | `action` | `temperature`: for a thermostat that never reports it heats (always *Idle*, e.g. an Aqara W600 over Matter), the zone counts as heating while its room temperature is below its target, in heat or auto mode (YAML only) |
+| `scheduled_temperature` | — | Numeric sensor, number or input_number in the Home Assistant temperature unit. Shows the scheduled target alongside a different active single target. Read-only. |
+| `preheating_active` | — | Binary sensor. While on, shows Preheating and hides an override deadline unless `override_active` explicitly confirms it. |
 | `override_active` | — | Optional binary sensor. Show the deadline only when this sensor is `on` and `override_until` is valid and in the future. Useful when Intuis also reports the end of a normal schedule slot. |
 | `frost_preset` | Auto | Overview Frost protection action only. Exact value from the thermostat’s `preset_modes`. If missing from that list, the thermostat receives no command. Pilot wire orders are unchanged. |
 | `override_until` | — | Timestamp sensor for the end of a temporary override, displayed in Home Assistant’s time zone only while in the future |
@@ -339,10 +341,12 @@ zones:
   - entity: climate.zone_a
     override_until: sensor.zone_a_override_expires
     override_active: binary_sensor.zone_a_override_active
+    scheduled_temperature: sensor.zone_a_scheduled_temperature
+    preheating_active: binary_sensor.zone_a_preheating
     frost_preset: frost_protection
 ```
 
-For explicitly configured zones, expand the zone in the Overview editor to edit these settings. Omit `override_active` to rely on the timestamp alone. Omit `frost_preset` to keep automatic selection (frost protection, then away).
+For explicitly configured zones, expand the zone in the Overview editor to edit these settings. Omit `override_active` to rely on the timestamp outside preheating. Omit `frost_preset` to keep automatic selection (frost protection, then away).
 
 The program is read from the select, independently of weekly schedules. The overview excludes this select from pilot wire radiators and quick actions, even if its options match pilot wire orders. Use one zone per shared thermostat. The timestamp sensor must include a time zone, for example `2030-01-15T09:30:00Z`. The notice disappears at expiry or if the sensor stops reporting a valid time. The integration handles the return to the program. In the overview editor, set the program directly and configure individual zones in YAML.
 
