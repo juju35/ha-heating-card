@@ -561,6 +561,7 @@ export const OVERVIEW_STYLE = `
   .tmore:empty { display: none; }
   .tmore .chip { font-size: 10.5px; }
   .tline { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--secondary-text-color); min-width: 0; }
+  .tline.notice span { white-space: normal; overflow-wrap: anywhere; }
   .tline .icon { width: 13px; height: 13px; }
   .tline span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pws { display: inline-flex; gap: 1px; }
@@ -585,6 +586,9 @@ export const OVERVIEW_STYLE = `
   .compact .tbadge.tpic, .compact .tpic .picture { width: 30px; height: 35px; }
   .compact .ttemp b { font-size: 14px; }
   .compact .ttemp small, .compact .tsub, .compact .tmore, .compact .heat { display: none; }
+  .compact .tile:has(.notice) { grid-template-areas: "ic name temp" "more more more"; }
+  .compact .tmore:has(.notice) { display: flex; }
+  .compact .tmore > :not(.notice) { display: none; }
   /* Narrow: the quick actions keep their icon (their label stays in the tooltip and for screen readers), then the
      summary stacks. */
   @container (max-width: 360px) {

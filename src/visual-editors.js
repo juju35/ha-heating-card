@@ -100,6 +100,7 @@ export class HeatingCardEditor extends HTMLElement {
       // An external regulation (#81): the comfort target on a helper, the heat demand from another entity, the
       // controls it drives hidden.
       { type: "grid", name: "", schema: [
+        { name: "override_until", selector: { entity: { domain: "sensor", device_class: "timestamp" } } },
         { name: "target_entity", selector: { entity: { domain: ["input_number", "number"] } } },
         { name: "heating_entity", selector: { entity: { domain: ["binary_sensor", "input_boolean", "switch", "sensor"] } } },
       ] },
@@ -234,6 +235,7 @@ export class HeatingOverviewCardEditor extends HeatingCardEditor {
       .map(([name]) => ({ name, selector: { boolean: {} } }));
     return [
       { name: "title", selector: { text: {} } },
+      { name: "program_entity", selector: { entity: { domain: "select" } } },
       grid({ name: "areas", selector: { area: { multiple: true } } }, { name: "exclude_areas", selector: { area: { multiple: true } } }),
       grid({ name: "floors", selector: { floor: { multiple: true } } }, { name: "exclude_floors", selector: { floor: { multiple: true } } }),
       grid({ name: "include", selector: { entity: { multiple: true, domain: ["climate", "select", "switch"] } } }, { name: "exclude", selector: { entity: { multiple: true } } }),

@@ -338,8 +338,8 @@ export const isDuct = (hass, id) => {
 // The integration whose stoves keep their power level as the climate entity's fan mode.
 export const AGUA_IOT = /agua.?iot/;
 
-export const discoverZones = (hass) =>
-  memo(hass, "zones", () => {
+export const discoverZones = (hass, program) =>
+  memo(hass, program ? `zones:${program}` : "zones", () => {
     const shown = (id) => {
       const e = hass.entities?.[id];
       return !e?.hidden && !(e?.entity_category && !id.startsWith("select."));
@@ -354,7 +354,7 @@ export const discoverZones = (hass) =>
         .map((id) => deviceOf(hass, id))
         .filter(Boolean),
     );
-    const pilots = ids.filter((id) => id.startsWith("select.") && isPilotSelect(hass.states[id]) && !notHeating.has(deviceOf(hass, id)));
+    const pilots = ids.filter((id) => id !== program && id.startsWith("select.") && isPilotSelect(hass.states[id]) && !notHeating.has(deviceOf(hass, id)));
     const areas = new Map(Object.keys(hass.areas || {}).map((a) => [a, { climates: [], pilots: [] }]));
     const loose = [];
     for (const [list, key] of [
@@ -391,7 +391,7 @@ export const discoverZones = (hass) =>
 
 // The zones of a card: `zones`, else the top-level `entity` / `pilot_wire` (one zone), else every zone found.
 // A zone given as a bare entity id is a thermostat, or a pilot wire radiator for a select or a switch.
-export const ZONE_KEYS = ["entity", "name", "icon", "illustration", "pilot_wire", "temperature", "humidity", "schedule", "window", "entities", "switch_on", "switch_off", "heating_from", "target_entity", "heating_entity", "hide_controls", "info"];
+export const ZONE_KEYS = ["entity", "name", "icon", "illustration", "pilot_wire", "temperature", "humidity", "schedule", "window", "entities", "switch_on", "switch_off", "heating_from", "target_entity", "override_until", "heating_entity", "hide_controls", "info"];
 // A pilot wire radiator is an entity id, or `{ entity, power, energy }` with the power and energy sensors of its relay:
 // the ids stay in `pilot_wire`, the sensors go to `pilot_power` and `pilot_energy` (radiator → sensor).
 export const normZone = (z) => {
@@ -417,5 +417,5 @@ export const zonesOf = (hass, config) => {
   if (config.entity || config.pilot_wire) return [normZone(Object.fromEntries(ZONE_KEYS.filter((k) => config[k] != null).map((k) => [k, config[k]])))];
   // Discovered zones go through normZone too: a thermostat without an area, or the second one of an area, has no
   // pilot_wire list of its own.
-  return hass ? discoverZones(hass).map(normZone) : [];
+  return hass ? discoverZones(hass, config.program_entity).map(normZone) : [];
 };

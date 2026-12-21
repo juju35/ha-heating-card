@@ -303,3 +303,25 @@ test("a tap on a stove unfolds its zone: the stove section is drawn inside the o
   assert.match(html(c), /class="section stove"/);
   assert.match(html(c), /class="stile"/);
 });
+
+test("a read-only home program never becomes a pilot wire radiator or receives orders (#85)", () => {
+  const hass = mockHass();
+  const program = "select.house_program";
+  const pilot = "select.salon_radiateur_fil_pilote";
+  hass.states[program] = { entity_id: program, state: "comfort", attributes: { options: ["comfort", "eco", "off"] } };
+  const ordinary = card({}, hass);
+  assert.ok(ordinary._zones().some((z) => z.pilots.includes(program)));
+  const c = card({ program_entity: program, include: [program] }, hass);
+  assert.equal(c._zones().length, 4);
+  assert.ok(c._zones().every((z) => !z.pilots.includes(program)));
+  assert.match(html(c), /Home program · comfort/);
+  c._applyOrder("eco");
+  assert.ok(c.calls.every(([, , data]) => data.entity_id !== program));
+  c.setConfig({ program_entity: program, zones: [program, { pilot_wire: [pilot, program] }, { temperature: "sensor.room" }] });
+  assert.deepEqual(plain(c._zones().map((z) => z.pilots)), [[pilot], []]);
+  assert.equal(c._pilotCall(c._zones()[0], program, "eco"), null);
+  assert.ok(c._pilotCall(c._zones()[0], pilot, "eco"));
+  assert.ok(ordinary._zones().some((z) => z.pilots.includes(program)));
+  c.disconnectedCallback();
+  ordinary.disconnectedCallback();
+});

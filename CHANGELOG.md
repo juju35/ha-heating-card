@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.0 - 2026-12-21
+
+### Features
+- Show the active home program once on the overview (`program_entity`) and each zone’s temporary override end time (`override_until`). Both are read-only (#85).
+
+### Fixes
+- Keep the thermostat’s own setpoint out of reach when the configured `target_entity` stops reporting a number, including during pending adjustments (#84).
+
 ## 1.19.0 - 2026-12-20
 
 ### Features
