@@ -156,6 +156,8 @@ export default {
   ed_schedule: "Programa",
   ed_window: "Ventana",
   ed_program_entity: "Programa de la casa",
+  ed_override_active: "Ajuste temporal activo",
+  ed_frost_preset: "Antihielo · Preajustes",
   ed_override_until: "Ajuste temporal hasta las",
   override_until: "Ajuste temporal hasta las {time}",
   ed_target_entity: "Consigna de confort",

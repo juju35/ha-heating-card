@@ -325,3 +325,45 @@ test("a read-only home program never becomes a pilot wire radiator or receives o
   c.disconnectedCallback();
   ordinary.disconnectedCallback();
 });
+
+test("only an active override shows a future deadline (#85)", () => {
+  const hass = mockHass();
+  const override_active = "binary_sensor.active";
+  const override_until = "sensor.end";
+  hass.states[override_until] = { state: new Date(Date.now() + 600000).toISOString(), attributes: {} };
+  const c = card({ zones: [{ entity: "climate.salon_thermostat", override_active, override_until }] }, hass);
+  assert.doesNotMatch(html(c), /Override until/);
+  for (const state of ["on", "off", "on", "unavailable", "unknown"]) {
+    hass.states[override_active] = { state, attributes: {} };
+    c.hass = hass;
+    assert.equal(html(c).includes("Override until"), state === "on");
+  }
+  c.disconnectedCallback();
+  assert.deepEqual(c.calls, []);
+});
+
+test("explicit frost presets never fall back to away (#85)", () => {
+  const entity = "climate.salon_thermostat";
+  const hass = mockHass();
+  hass.states[entity].attributes.preset_modes = ["away", "Winter 7"];
+  const c = card({ zones: [{ entity, frost_preset: "Winter 7" }, { entity: "climate.chambre_vanne", frost_preset: "missing" }] }, hass);
+  click(c, { action: "order", value: "frost" });
+  assert.match(html(c), /Not available in: Bedroom/);
+  click(c, { action: "confirm_ok" });
+  assert.deepEqual(plain(c.calls), [["climate", "set_preset_mode", { entity_id: entity, preset_mode: "Winter 7" }]]);
+});
+
+test("overview zone editor adds and clears override and frost options (#85)", () => {
+  const e = new hc.HeatingOverviewCardEditor();
+  const entity = "climate.salon_thermostat";
+  e.setConfig({ zones: [entity, "climate.chambre_vanne"] });
+  e.hass = mockHass();
+  let out;
+  e.dispatchEvent = (ev) => (out = ev.detail.config);
+  const change = (zone_0) => e._changed({ stopPropagation() {}, detail: { value: { ...e._data(), zone_0 } } });
+  const fields = { override_active: "binary_sensor.active", override_until: "sensor.end", frost_preset: "Winter" };
+  change(fields);
+  assert.deepEqual(plain(out.zones), [{ entity, ...fields }, "climate.chambre_vanne"]);
+  change({});
+  assert.deepEqual(plain(out.zones), [{ entity }, "climate.chambre_vanne"]);
+});

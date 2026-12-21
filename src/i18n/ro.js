@@ -156,6 +156,8 @@ export default {
   ed_schedule: "Program",
   ed_window: "Fereastră",
   ed_program_entity: "Programul casei",
+  ed_override_active: "Modificare activă",
+  ed_frost_preset: "Protecție la îngheț · Presetări",
   ed_override_until: "Modificare până la",
   override_until: "Modificare până la {time}",
   ed_target_entity: "Temperatură de confort",

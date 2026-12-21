@@ -158,6 +158,8 @@ export default {
   ed_schedule: "Rozvrh",
   ed_window: "Okno",
   ed_program_entity: "Program domu",
+  ed_override_active: "Aktívna zmena",
+  ed_frost_preset: "Ochrana pred mrazom · Predvoľby",
   ed_override_until: "Zmena do",
   override_until: "Zmena do {time}",
   ed_target_entity: "Komfortná teplota",

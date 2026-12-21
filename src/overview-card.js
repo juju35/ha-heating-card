@@ -172,7 +172,9 @@ export class HeatingOverviewCard extends HeatingMiniCard {
           else if (f & CLIMATE_TURN_OFF) calls.push(["climate", "turn_off", { entity_id: z.id }]);
         } else if (m.on && f & CLIMATE_PRESET) {
           const presets = a.preset_modes || [];
-          const preset = OV_PRESETS[order].map((k) => presets.find((p) => (k === "none" ? p === "none" : presetKey(p) === k))).find((p) => p != null);
+          const preset = order === "frost" && z.frost_preset
+            ? presets.find((p) => p === z.frost_preset)
+            : OV_PRESETS[order].map((k) => presets.find((p) => (k === "none" ? p === "none" : presetKey(p) === k))).find((p) => p != null);
           if (preset != null && preset === a.preset_mode) there = true;
           else if (preset != null) calls.push(["climate", "set_preset_mode", { entity_id: z.id, preset_mode: preset }]);
         }

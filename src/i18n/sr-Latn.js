@@ -156,6 +156,8 @@ export default {
   ed_schedule: "Raspored",
   ed_window: "Prozor",
   ed_program_entity: "Kućni program",
+  ed_override_active: "Aktivna izmena",
+  ed_frost_preset: "Zaštita od mraza · Unapred podešeni režimi",
   ed_override_until: "Izmena do",
   override_until: "Izmena do {time}",
   ed_target_entity: "Temperatura udobnosti",

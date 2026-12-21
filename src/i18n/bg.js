@@ -154,6 +154,8 @@ export default {
   ed_schedule: "График",
   ed_window: "Прозорец",
   ed_program_entity: "Програма на дома",
+  ed_override_active: "Активна промяна",
+  ed_frost_preset: "Защита от замръзване · Предварителни настройки",
   ed_override_until: "Промяна до",
   override_until: "Промяна до {time}",
   ed_target_entity: "Температура на комфорт",

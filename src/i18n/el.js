@@ -154,6 +154,8 @@ export default {
   ed_schedule: "Πρόγραμμα",
   ed_window: "Παράθυρο",
   ed_program_entity: "Πρόγραμμα σπιτιού",
+  ed_override_active: "Ενεργή παράκαμψη",
+  ed_frost_preset: "Αντιπαγετική προστασία · Προεπιλογές",
   ed_override_until: "Παράκαμψη έως",
   override_until: "Παράκαμψη έως {time}",
   ed_target_entity: "Θερμοκρασία άνεσης",

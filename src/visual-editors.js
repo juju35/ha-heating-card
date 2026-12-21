@@ -101,6 +101,9 @@ export class HeatingCardEditor extends HTMLElement {
       // controls it drives hidden.
       { type: "grid", name: "", schema: [
         { name: "override_until", selector: { entity: { domain: "sensor", device_class: "timestamp" } } },
+        { name: "override_active", selector: { entity: { domain: "binary_sensor" } } },
+      ] },
+      { type: "grid", name: "", schema: [
         { name: "target_entity", selector: { entity: { domain: ["input_number", "number"] } } },
         { name: "heating_entity", selector: { entity: { domain: ["binary_sensor", "input_boolean", "switch", "sensor"] } } },
       ] },
@@ -235,6 +238,16 @@ export class HeatingOverviewCardEditor extends HeatingCardEditor {
       .map(([name]) => ({ name, selector: { boolean: {} } }));
     return [
       { name: "title", selector: { text: {} } },
+      ...this._zoneList().map((z, i) => ({
+        type: "expandable",
+        name: `zone_${i}`,
+        title: z.name || z.entity || z.pilot_wire[0] || String(i + 1),
+        schema: [
+          { name: "override_until", selector: { entity: { domain: "sensor", device_class: "timestamp" } } },
+          { name: "override_active", selector: { entity: { domain: "binary_sensor" } } },
+          ...(z.entity ? [{ name: "frost_preset", selector: { text: {} } }] : []),
+        ],
+      })),
       { name: "program_entity", selector: { entity: { domain: "select" } } },
       grid({ name: "areas", selector: { area: { multiple: true } } }, { name: "exclude_areas", selector: { area: { multiple: true } } }),
       grid({ name: "floors", selector: { floor: { multiple: true } } }, { name: "exclude_floors", selector: { floor: { multiple: true } } }),
@@ -258,7 +271,11 @@ export class HeatingOverviewCardEditor extends HeatingCardEditor {
 
   _data() {
     const { illustration, ...config } = this._config;
-    return { ...this._defaults(), collapsed: DEFAULT_COLLAPSED, ...config, ...bannerData(this._config) };
+    const data = { ...this._defaults(), collapsed: DEFAULT_COLLAPSED, ...config, ...bannerData(this._config) };
+    this._zoneList().forEach(({ override_until, override_active, frost_preset }, i) => {
+      data[`zone_${i}`] = { override_until, override_active, frost_preset };
+    });
+    return data;
   }
 
   _render() {
@@ -279,8 +296,27 @@ export class HeatingOverviewCardEditor extends HeatingCardEditor {
     const defaults = this._defaults();
     const out = { ...this._config };
     const value = { ...ev.detail.value };
+    // Only patch the exposed fields, keeping shorthand zones and YAML-only options intact.
+    this._zoneList().forEach((zone, i) => {
+      const key = `zone_${i}`;
+      const fields = value[key];
+      delete value[key];
+      if (!fields) return;
+      for (const name of ["override_until", "override_active", "frost_preset"]) {
+        if ((fields[name] || undefined) === zone[name]) continue;
+        if (Array.isArray(value.zones)) {
+          const raw = value.zones[i];
+          const updated = typeof raw === "string" ? { entity: raw } : { ...raw };
+          if (fields[name]) updated[name] = fields[name];
+          else delete updated[name];
+          value.zones = [...value.zones];
+          value.zones[i] = updated;
+        } else if (fields[name]) value[name] = fields[name];
+        else value[name] = null;
+      }
+    });
     // An option the form no longer sends (a list emptied) is left out too.
-    const names = this._schema().flatMap((s) => (s.schema ? s.schema : [s]).map((x) => x.name));
+    const names = this._schema().filter((s) => s.type !== "expandable").flatMap((s) => (s.schema ? s.schema : [s]).map((x) => x.name));
     for (const k of names) if (!(k in value)) delete out[k];
     bannerChanged(value, out);
     for (const [k, v] of Object.entries(value)) {

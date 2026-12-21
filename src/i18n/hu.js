@@ -154,6 +154,8 @@ export default {
   ed_schedule: "Ütemezés",
   ed_window: "Ablak",
   ed_program_entity: "Otthoni program",
+  ed_override_active: "Aktív felülbírálás",
+  ed_frost_preset: "Fagyvédelem · Előbeállítások",
   ed_override_until: "Felülbírálás eddig:",
   override_until: "Felülbírálás eddig: {time}",
   ed_target_entity: "Komfort célhőmérséklet",

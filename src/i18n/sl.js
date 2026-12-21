@@ -158,6 +158,8 @@ export default {
   ed_schedule: "Urnik",
   ed_window: "Okno",
   ed_program_entity: "Program hiše",
+  ed_override_active: "Aktivna sprememba",
+  ed_frost_preset: "Zaščita pred zmrzaljo · Prednastavitve",
   ed_override_until: "Sprememba do",
   override_until: "Sprememba do {time}",
   ed_target_entity: "Udobna temperatura",

@@ -156,6 +156,8 @@ export default {
   ed_schedule: "Grafiks",
   ed_window: "Logs",
   ed_program_entity: "Mājas programma",
+  ed_override_active: "Aktīva izmaiņa",
+  ed_frost_preset: "Aizsardzība pret salu · Iestatījumi",
   ed_override_until: "Izmaiņas līdz",
   override_until: "Izmaiņas līdz {time}",
   ed_target_entity: "Komforta temperatūra",
