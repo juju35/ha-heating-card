@@ -85,6 +85,14 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     // Zones found (no `zones`, `entity` or `pilot_wire` given), whose sensors were not set by hand.
     const found = !(Array.isArray(c.zones) && c.zones.length) && !c.entity && !c.pilot_wire;
     let zones = zonesOf(h, c).map((z) => ({ ...z, area: z.area || areaIdOf(h, z.entity || z.pilot_wire[0]) }));
+    // A home program can also look like a pilot wire select in manually configured zones.
+    if (!found && c.program_entity) {
+      zones = zones.filter((z) => {
+        if (!z.pilot_wire.includes(c.program_entity)) return true;
+        z.pilot_wire = z.pilot_wire.filter((id) => id !== c.program_entity);
+        return z.entity || z.pilot_wire.length || z.temperature;
+      });
+    }
     if (ex.size) {
       zones = zones
         .map((z) => {
@@ -102,7 +110,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
         .filter((z) => z.entity || z.pilot_wire.length);
     }
     for (const id of listOf(c.include)) {
-      if (!h.states[id] || ex.has(id) || zones.some((z) => z.entity === id || z.pilot_wire.includes(id))) continue;
+      if (id === c.program_entity || !h.states[id] || ex.has(id) || zones.some((z) => z.entity === id || z.pilot_wire.includes(id))) continue;
       const area = areaIdOf(h, id);
       const home = area && zones.find((z) => z.area === area);
       if (/^(select|switch)\./.test(id)) {

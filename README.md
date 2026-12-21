@@ -338,7 +338,7 @@ zones:
     override_until: sensor.zone_a_override_expires
 ```
 
-The program is read from the select, independently of weekly schedules. Use one zone per shared thermostat. The timestamp sensor must include a time zone, for example `2030-01-15T09:30:00Z`. The notice disappears at expiry or if the sensor stops reporting a valid time. The integration handles the return to the program. In the overview editor, set the program directly and configure individual zones in YAML.
+The program is read from the select, independently of weekly schedules. The overview excludes this select from pilot wire radiators and quick actions, even if its options match pilot wire orders. Use one zone per shared thermostat. The timestamp sensor must include a time zone, for example `2030-01-15T09:30:00Z`. The notice disappears at expiry or if the sensor stops reporting a valid time. The integration handles the return to the program. In the overview editor, set the program directly and configure individual zones in YAML.
 
 ### External regulation
 

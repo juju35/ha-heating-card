@@ -1448,12 +1448,9 @@ test("external regulation (#81): the comfort target on a helper, the demand from
 });
 
 test("external target fails closed, recovers and routes a pending tap on detach (#84)", () => {
-  const hass = mockHass();
   const entity = "climate.salon_thermostat";
   const helper = "input_number.comfort";
-  const st = hass.states[entity];
-  st.state = "heat";
-  Object.assign(st.attributes, { temperature: 30, target_temp_low: 7, target_temp_high: 30 });
+  const hass = mockHass({ [entity]: { state: "heat", temperature: 30, target_temp_low: 7, target_temp_high: 30 } });
   const c = card({ entity, target_entity: helper }, hass);
   for (const state of [null, "unknown", "unavailable", "", "17x", "NaN", "Infinity"]) {
     if (state !== null) hass.states[helper] = { state, attributes: {} };
@@ -1516,4 +1513,29 @@ test("home program and zoned overrides refresh read-only in HA time (#85)", (t) 
   }
   c.disconnectedCallback();
   assert.deepEqual(c.calls, []);
+});
+
+test("reconfiguring a card keeps queued taps only for the same thermostat and target (#84)", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const Card = load().HeatingCard;
+  const entity = "climate.salon_thermostat";
+  const helper = "input_number.comfort";
+  for (const target_entity of [undefined, helper]) {
+    const hass = mockHass();
+    hass.states[helper] = { state: "19", attributes: { step: 0.5 } };
+    const zone = { entity, target_entity };
+    const c = card(zone, hass, Card);
+    c._step(c._zones()[0], 1);
+    c.setConfig({ title: "New title", zones: ["climate.bureau_thermostat", zone] });
+    t.mock.timers.tick(1000);
+    const expected = target_entity
+      ? ["input_number", "set_value", { entity_id: helper, value: 19.5 }]
+      : ["climate", "set_temperature", { entity_id: entity, temperature: 21.5 }];
+    assert.deepEqual(plain(c.calls), [expected]);
+    c._step(c._zones()[1], 1);
+    c.setConfig({ entity, target_entity: target_entity ? undefined : helper });
+    t.mock.timers.tick(1000);
+    c.disconnectedCallback();
+    assert.deepEqual(plain(c.calls), [expected]);
+  }
 });

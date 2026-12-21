@@ -370,10 +370,6 @@ export class HeatingCard extends HTMLElement {
 
   setConfig(config) {
     if (!config) throw new Error("Invalid configuration");
-    // A queued tap belongs to the old target, which may have changed.
-    clearTimeout(this._tempTimer);
-    clearTimeout(this._settleTimer);
-    this._pending = null;
     this._config = {
       show_title: true,
       show_subtitle: true,
@@ -387,6 +383,11 @@ export class HeatingCard extends HTMLElement {
       show_fires: true,
       ...config,
     };
+    // A display edit or reordered zones must not discard a tap during debounce.
+    const p = this._pending;
+    if (p && !this._zones().some((z) => z.entity === p.climate && (p.helper ? z.target_entity === p.entity : !z.target_entity))) {
+      this._cancelTarget();
+    }
     this.toggleAttribute?.("hide-title", config.show_title === false);
     this.toggleAttribute?.("hide-subtitle", config.show_subtitle === false);
     this._sig = null;
@@ -399,9 +400,7 @@ export class HeatingCard extends HTMLElement {
     this._hass = hass;
     const pending = this._pending;
     if (pending?.helper && !this._extTarget({ target_entity: pending.entity })) {
-      clearTimeout(this._tempTimer);
-      clearTimeout(this._settleTimer);
-      this._pending = null;
+      this._cancelTarget();
     }
     this._settle();
     this._update();
@@ -2275,6 +2274,7 @@ export class HeatingCard extends HTMLElement {
 
   // The service call that sets a pilot wire radiator to an order: [domain, service, data], or null when it has none.
   _pilotCall(z, id, mode) {
+    if (id === this._config.program_entity) return null;
     if (id.startsWith("switch.")) return ["switch", (pilotMode(z.switch_on) || "comfort") === mode ? "turn_on" : "turn_off", { entity_id: id }];
     const option = (this._st(id)?.attributes.options || []).find((o) => pilotMode(o) === mode);
     return option == null ? null : ["select", "select_option", { entity_id: id, option }];
@@ -2291,7 +2291,7 @@ export class HeatingCard extends HTMLElement {
   _step(z, dir, bound) {
     if (z?.target_entity) {
       const ext = this._extTarget(z);
-      if (ext && !bound) this._stepExt(ext, dir);
+      if (ext && !bound) this._stepExt(z.id, ext, dir);
       return;
     }
     const st = this._st(z?.id);
@@ -2315,7 +2315,7 @@ export class HeatingCard extends HTMLElement {
       if (cur == null) return;
       data = { temperature: next(cur, min, max) };
     }
-    this._send({ entity: z.id, data, sent: false });
+    this._send({ climate: z.id, entity: z.id, data, sent: false });
   }
 
   // A new target shown at once and sent once the taps stop (TEMP_DEBOUNCE), kept on screen until the entity reports
@@ -2344,10 +2344,16 @@ export class HeatingCard extends HTMLElement {
 
   // The comfort target of an external regulation (`target_entity`): the helper's value set, as the thermostat's
   // target is (shown at once, sent once the taps stop, kept on screen until the helper reports it).
-  _stepExt(ext, dir) {
+  _stepExt(climate, ext, dir) {
     const fix = (v) => +v.toFixed(2);
     const value = fix(Math.min(ext.max, Math.max(ext.min, Math.round((ext.value + dir * ext.step) / ext.step) * ext.step)));
-    this._send({ entity: ext.entity, data: { temperature: value }, sent: false, helper: true });
+    this._send({ climate, entity: ext.entity, data: { temperature: value }, sent: false, helper: true });
+  }
+
+  _cancelTarget() {
+    clearTimeout(this._tempTimer);
+    clearTimeout(this._settleTimer);
+    this._pending = null;
   }
 
   _sendTarget(p) {
