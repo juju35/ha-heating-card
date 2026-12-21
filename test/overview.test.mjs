@@ -389,3 +389,23 @@ test("scheduled targets and preheating update independently (#85)", () => {
   c.disconnectedCallback();
   assert.deepEqual(c.calls, []);
 });
+
+test("native preheating keeps a single label and only confirmed overrides (#85)", (t) => {
+  const hass = mockHass();
+  const entity = "climate.salon_thermostat";
+  const st = hass.states[entity];
+  hass.states[entity] = { ...st, attributes: { ...st.attributes, hvac_action: "preheating" } };
+  hass.states["binary_sensor.warm"] = { state: "on", attributes: {} };
+  hass.states["sensor.end"] = { state: new Date(Date.now() + 600000).toISOString(), attributes: {} };
+  const zone = { entity, preheating_active: "binary_sensor.warm", override_active: "binary_sensor.active", override_until: "sensor.end" };
+  const c = card({ zones: [zone] }, hass);
+  t.after(() => c.disconnectedCallback());
+  for (const state of ["off", "on", "unknown", "unavailable"]) {
+    hass.states["binary_sensor.active"] = { state, attributes: {} };
+    c.hass = hass;
+    const label = html(c).match(/aria-label="([^"]*Preheating[^"]*)"/)?.[1];
+    assert.equal(label?.match(/Preheating/g)?.length, 1);
+    assert.equal(html(c).includes("Override until"), state === "on");
+    assert.doesNotMatch(html(c), /<span>Preheating<\/span>/);
+  }
+});

@@ -6,6 +6,14 @@ import { ZONE_KEYS, normZone, zonesOf } from "./discovery.js";
 import { ILLUSTRATIONS } from "./illustrations.js";
 import { DEFAULT_COLLAPSED } from "./cards.js";
 import { OV_DEFAULT_ACTIONS, OV_DETAILS, OV_ORDERS, OV_SORTS } from "./overview-card.js";
+
+const scheduleFields = () => [
+  { name: "override_until", selector: { entity: { domain: "sensor", device_class: "timestamp" } } },
+  { name: "override_active", selector: { entity: { domain: "binary_sensor" } } },
+  { name: "preheating_active", selector: { entity: { domain: "binary_sensor" } } },
+  { name: "scheduled_temperature", selector: { entity: { domain: ["sensor", "number", "input_number"] } } },
+];
+
 // The controls `hide_controls` can hide (an external regulation driving them).
 export const HIDE_CONTROLS = ["power", "modes", "presets", "target", "timer", "options", "schedule"];
 
@@ -97,14 +105,9 @@ export class HeatingCardEditor extends HTMLElement {
         { name: "schedule", selector: { entity: { filter: [{ domain: "schedule" }, { domain: "switch", integration: "scheduler" }] } } },
         { name: "window", selector: { entity: { domain: "binary_sensor" } } },
       ] },
+      { type: "grid", name: "", schema: scheduleFields() },
       // An external regulation (#81): the comfort target on a helper, the heat demand from another entity, the
       // controls it drives hidden.
-      { type: "grid", name: "", schema: [
-        { name: "override_until", selector: { entity: { domain: "sensor", device_class: "timestamp" } } },
-        { name: "override_active", selector: { entity: { domain: "binary_sensor" } } },
-        { name: "preheating_active", selector: { entity: { domain: "binary_sensor" } } },
-        { name: "scheduled_temperature", selector: { entity: { domain: ["sensor", "number", "input_number"] } } },
-      ] },
       { type: "grid", name: "", schema: [
         { name: "target_entity", selector: { entity: { domain: ["input_number", "number"] } } },
         { name: "heating_entity", selector: { entity: { domain: ["binary_sensor", "input_boolean", "switch", "sensor"] } } },
@@ -245,10 +248,7 @@ export class HeatingOverviewCardEditor extends HeatingCardEditor {
         name: `zone_${i}`,
         title: z.name || z.entity || z.pilot_wire[0] || String(i + 1),
         schema: [
-          { name: "override_until", selector: { entity: { domain: "sensor", device_class: "timestamp" } } },
-          { name: "override_active", selector: { entity: { domain: "binary_sensor" } } },
-          { name: "preheating_active", selector: { entity: { domain: "binary_sensor" } } },
-          { name: "scheduled_temperature", selector: { entity: { domain: ["sensor", "number", "input_number"] } } },
+          ...scheduleFields(),
           ...(z.entity ? [{ name: "frost_preset", selector: { text: {} } }] : []),
         ],
       })),

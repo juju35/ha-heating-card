@@ -838,7 +838,8 @@ export class HeatingCard extends HTMLElement {
       }
     }
     const preheating = z.preheating_active && this._st(z.preheating_active)?.state === "on";
-    if (preheating) {
+    m.nativePreheat = preheating && m.status === this._t("st_preheating");
+    if (preheating && !m.nativePreheat) {
       m.preheatingText = this._t("st_preheating");
       m.chips.push(this._chip("radiator", m.preheatingText, "notice", z.preheating_active));
     }
@@ -1409,6 +1410,8 @@ export class HeatingCard extends HTMLElement {
     const m = models[this._zone];
     const summary = this._summary(models);
     const c = this._config;
+    // With multiple zones the header reports the whole home, not the selected thermostat.
+    if (models.length > 1 && m.nativePreheat && m.cur != null) m.chips.push(this._chip("radiator", m.status, "notice", m.z.preheating_active));
     const title = c.title || c.name || (zones.length === 1 ? zones[0].name : this._t("title"));
     // One zone: its name under a title of your own, and its preset (as the climate-air thermostat card's area · preset).
     // A top-level `name` is the zone's name too: the area then stands under it, never the title again.

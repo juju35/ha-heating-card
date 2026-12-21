@@ -218,3 +218,26 @@ test("without scroll anchoring (Safari), a card above the screen that changes he
     await page.close();
   }
 });
+
+test("compact tiles compare targets and keep native preheating visible (#85)", async (t) => {
+  if (skip) return t.skip(skip);
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.addScriptTag({ content: STAND_INS });
+  await page.addScriptTag({ content: src });
+  await page.evaluate((h) => {
+    const entity = "climate.salon_thermostat";
+    Object.assign(h.states[entity].attributes, { hvac_action: "preheating", temperature: 21 });
+    h.states["sensor.plan"] = { state: "17", attributes: {} };
+    h.states["binary_sensor.warm"] = { state: "on", attributes: {} };
+    const el = document.createElement("heating-overview-card");
+    el.setConfig({ compact: true, zones: [{ entity, scheduled_temperature: "sensor.plan", preheating_active: "binary_sensor.warm" }] });
+    el.hass = { ...h, callService: async () => {}, callWS: async () => ({}) };
+    document.body.appendChild(el);
+  }, hass);
+  const tile = page.locator(".tile").first();
+  await tile.waitFor({ timeout: 3000 });
+  assert.match(await tile.innerText(), /→ 21°/);
+  assert.match(await tile.innerText(), /Scheduled target 17 °C/);
+  assert.equal((await tile.innerText()).match(/Preheating/g)?.length, 1);
+});
