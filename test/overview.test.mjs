@@ -361,9 +361,31 @@ test("overview zone editor adds and clears override and frost options (#85)", ()
   let out;
   e.dispatchEvent = (ev) => (out = ev.detail.config);
   const change = (zone_0) => e._changed({ stopPropagation() {}, detail: { value: { ...e._data(), zone_0 } } });
-  const fields = { override_active: "binary_sensor.active", override_until: "sensor.end", frost_preset: "Winter" };
+  const fields = { scheduled_temperature: "sensor.plan", preheating_active: "binary_sensor.warm", override_active: "binary_sensor.active", override_until: "sensor.end", frost_preset: "Winter" };
   change(fields);
   assert.deepEqual(plain(out.zones), [{ entity, ...fields }, "climate.chambre_vanne"]);
   change({});
   assert.deepEqual(plain(out.zones), [{ entity }, "climate.chambre_vanne"]);
+});
+
+test("scheduled targets and preheating update independently (#85)", () => {
+  const hass = mockHass();
+  const entity = "climate.salon_thermostat";
+  hass.states[entity].attributes.temperature = 21;
+  hass.states["sensor.end"] = { state: new Date(Date.now() + 600000).toISOString(), attributes: {} };
+  const zone = { entity, scheduled_temperature: "sensor.plan", preheating_active: "binary_sensor.warm", override_until: "sensor.end" };
+  const c = card({ zones: [zone] }, hass);
+  for (const state of ["19", "21", "unknown", "unavailable", "", "19"]) {
+    hass.states["sensor.plan"] = { state, attributes: {} };
+    c.hass = hass;
+    assert.equal(html(c).includes("Scheduled target 19"), state === "19");
+  }
+  for (const state of ["on", "off", "unavailable"]) {
+    hass.states["binary_sensor.warm"] = { state, attributes: {} };
+    c.hass = hass;
+    assert.equal(html(c).includes("Preheating"), state === "on");
+    assert.equal(html(c).includes("Override until"), state !== "on");
+  }
+  c.disconnectedCallback();
+  assert.deepEqual(c.calls, []);
 });

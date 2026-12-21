@@ -102,6 +102,8 @@ export class HeatingCardEditor extends HTMLElement {
       { type: "grid", name: "", schema: [
         { name: "override_until", selector: { entity: { domain: "sensor", device_class: "timestamp" } } },
         { name: "override_active", selector: { entity: { domain: "binary_sensor" } } },
+        { name: "preheating_active", selector: { entity: { domain: "binary_sensor" } } },
+        { name: "scheduled_temperature", selector: { entity: { domain: ["sensor", "number", "input_number"] } } },
       ] },
       { type: "grid", name: "", schema: [
         { name: "target_entity", selector: { entity: { domain: ["input_number", "number"] } } },
@@ -245,6 +247,8 @@ export class HeatingOverviewCardEditor extends HeatingCardEditor {
         schema: [
           { name: "override_until", selector: { entity: { domain: "sensor", device_class: "timestamp" } } },
           { name: "override_active", selector: { entity: { domain: "binary_sensor" } } },
+          { name: "preheating_active", selector: { entity: { domain: "binary_sensor" } } },
+          { name: "scheduled_temperature", selector: { entity: { domain: ["sensor", "number", "input_number"] } } },
           ...(z.entity ? [{ name: "frost_preset", selector: { text: {} } }] : []),
         ],
       })),
@@ -272,8 +276,8 @@ export class HeatingOverviewCardEditor extends HeatingCardEditor {
   _data() {
     const { illustration, ...config } = this._config;
     const data = { ...this._defaults(), collapsed: DEFAULT_COLLAPSED, ...config, ...bannerData(this._config) };
-    this._zoneList().forEach(({ override_until, override_active, frost_preset }, i) => {
-      data[`zone_${i}`] = { override_until, override_active, frost_preset };
+    this._zoneList().forEach(({ override_until, override_active, scheduled_temperature, preheating_active, frost_preset }, i) => {
+      data[`zone_${i}`] = { override_until, override_active, scheduled_temperature, preheating_active, frost_preset };
     });
     return data;
   }
@@ -302,7 +306,7 @@ export class HeatingOverviewCardEditor extends HeatingCardEditor {
       const fields = value[key];
       delete value[key];
       if (!fields) return;
-      for (const name of ["override_until", "override_active", "frost_preset"]) {
+      for (const name of ["override_until", "override_active", "scheduled_temperature", "preheating_active", "frost_preset"]) {
         if ((fields[name] || undefined) === zone[name]) continue;
         if (Array.isArray(value.zones)) {
           const raw = value.zones[i];
