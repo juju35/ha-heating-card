@@ -320,6 +320,8 @@ The `zones` option works on the overview too: its zones are then the ones shown,
 | `illustration` | `auto` | `dial` (round wall thermostat), `radiator`, `valve` (radiator valve), `stove` (pellet or wood stove), `floor` (underfloor heating), `towel` (towel rail), `pellet_boiler`, `gas_boiler` or `oil_boiler`; `auto` picks one from the integration, the device model and name, `radiator` for a pilot wire zone |
 | `icon` | — | An `mdi:` icon instead of the illustration |
 | `heating_from` | `action` | `temperature`: for a thermostat that never reports it heats (always *Idle*, e.g. an Aqara W600 over Matter), the zone counts as heating while its room temperature is below its target, in heat or auto mode (YAML only) |
+| `override_active` | — | Optional binary sensor. Show the deadline only when this sensor is `on` and `override_until` is valid and in the future. Useful when Intuis also reports the end of a normal schedule slot. |
+| `frost_preset` | Auto | Overview Frost protection action only. Exact value from the thermostat’s `preset_modes`. If missing from that list, the thermostat receives no command. Pilot wire orders are unchanged. |
 | `override_until` | — | Timestamp sensor for the end of a temporary override, displayed in Home Assistant’s time zone only while in the future |
 | `target_entity` | — | An external regulation's comfort target: an `input_number` (or a `number`) shown as the zone's target and set by − / +, its own bounds and step; the thermostat's setpoint is then never shown nor sent (see [External regulation](#external-regulation)) |
 | `heating_entity` | — | The zone's heat demand from an external regulation: a `binary_sensor`, `input_boolean` or `switch` (on), or a sensor reading `heating` / `true` / `1`; the zone heats (and reads *Heating* / *Idle*) from it instead of the thermostat |
@@ -336,7 +338,11 @@ program_entity: select.house_program
 zones:
   - entity: climate.zone_a
     override_until: sensor.zone_a_override_expires
+    override_active: binary_sensor.zone_a_override_active
+    frost_preset: frost_protection
 ```
+
+For explicitly configured zones, expand the zone in the Overview editor to edit these settings. Omit `override_active` to rely on the timestamp alone. Omit `frost_preset` to keep automatic selection (frost protection, then away).
 
 The program is read from the select, independently of weekly schedules. The overview excludes this select from pilot wire radiators and quick actions, even if its options match pilot wire orders. Use one zone per shared thermostat. The timestamp sensor must include a time zone, for example `2030-01-15T09:30:00Z`. The notice disappears at expiry or if the sensor stops reporting a valid time. The integration handles the return to the program. In the overview editor, set the program directly and configure individual zones in YAML.
 
@@ -668,7 +674,7 @@ A quick action sets every zone it can reach, once confirmed:
 |---|---|---|
 | `comfort` | Preset *comfort*, else *home*, else *none* (manual) | Comfort |
 | `eco` | Preset *eco* | Eco |
-| `frost` | Preset *frost protection*, else *away* | Frost protection |
+| `frost` | Configured `frost_preset`, or by default *frost protection* then *away* | Frost protection |
 | `away` | Preset *away*, else *frost protection*, else *eco* | Frost protection, else eco |
 | `off` | Turned off (`set_hvac_mode: off`, else `climate.turn_off`) | Off |
 

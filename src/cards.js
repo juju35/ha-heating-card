@@ -536,7 +536,7 @@ export class HeatingCard extends HTMLElement {
 
   // Every entity the card shows, for the render signature.
   _ids(zones) {
-    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || []), z.target_entity, z.override_until, z.heating_entity, ...listOf(z.info).map((x) => (typeof x === "object" ? x.entity : x))]).filter(Boolean);
+    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || []), z.target_entity, z.override_until, z.override_active, z.heating_entity, ...listOf(z.info).map((x) => (typeof x === "object" ? x.entity : x))]).filter(Boolean);
   }
 
   // ── Render loop: only when something shown changed (Home Assistant replaces a state object when it changes) ──
@@ -828,7 +828,7 @@ export class HeatingCard extends HTMLElement {
     // Chips: an open window, a low battery, the valve, humidity, outdoor temperature and power (as in
     // ha-climate-air-card), each only if found.
     const e = z.ent;
-    if (z.override_until) {
+    if (z.override_until && (!z.override_active || this._st(z.override_active)?.state === "on")) {
       const raw = this._st(z.override_until)?.state;
       // Only absolute timestamps: a local date would depend on the browser's time zone.
       const end = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i.test(raw) ? Date.parse(raw) : NaN;

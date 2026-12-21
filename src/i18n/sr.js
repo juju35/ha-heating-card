@@ -156,6 +156,8 @@ export default {
   ed_schedule: "Распоред",
   ed_window: "Прозор",
   ed_program_entity: "Кућни програм",
+  ed_override_active: "Активна измена",
+  ed_frost_preset: "Заштита од мраза · Унапред подешени режими",
   ed_override_until: "Измена до",
   override_until: "Измена до {time}",
   ed_target_entity: "Температура удобности",

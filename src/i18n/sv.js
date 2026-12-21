@@ -154,6 +154,8 @@ export default {
   ed_schedule: "Schema",
   ed_window: "Fönster",
   ed_program_entity: "Husets program",
+  ed_override_active: "Aktiv åsidosättning",
+  ed_frost_preset: "Frostskydd · Förinställningar",
   ed_override_until: "Åsidosatt till",
   override_until: "Åsidosatt till {time}",
   ed_target_entity: "Komfortbörvärde",

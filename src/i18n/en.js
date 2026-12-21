@@ -154,6 +154,8 @@ export default {
   ed_schedule: "Schedule",
   ed_window: "Window",
   ed_program_entity: "Home program",
+  ed_override_active: "Override active",
+  ed_frost_preset: "Frost protection · Presets",
   ed_override_until: "Override until",
   override_until: "Override until {time}",
   ed_target_entity: "Comfort target",

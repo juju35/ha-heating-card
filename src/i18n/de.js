@@ -154,6 +154,8 @@ export default {
   ed_schedule: "Zeitplan",
   ed_window: "Fenster",
   ed_program_entity: "Hausprogramm",
+  ed_override_active: "Abweichung aktiv",
+  ed_frost_preset: "Frostschutz · Voreinstellungen",
   ed_override_until: "Abweichung bis",
   override_until: "Abweichung bis {time}",
   ed_target_entity: "Komfort-Sollwert",

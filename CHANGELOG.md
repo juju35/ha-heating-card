@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.0 - 2026-12-21
+
+### Features
+- Gate a zone’s override deadline with an optional `override_active` binary sensor so a regular Intuis schedule does not appear as an override (#85).
+- Set an exact thermostat `frost_preset` per zone for the overview Frost protection action. Both settings are available in the overview editor for explicit zones (#85).
+
 ## 1.20.0 - 2026-12-21
 
 ### Features

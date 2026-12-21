@@ -156,6 +156,8 @@ export default {
   ed_schedule: "Horário",
   ed_window: "Janela",
   ed_program_entity: "Programa da casa",
+  ed_override_active: "Ajuste temporário ativo",
+  ed_frost_preset: "Anticongelamento · Predefinições",
   ed_override_until: "Ajuste temporário até às",
   override_until: "Ajuste temporário até às {time}",
   ed_target_entity: "Temperatura de conforto",

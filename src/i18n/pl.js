@@ -158,6 +158,8 @@ export default {
   ed_schedule: "Harmonogram",
   ed_window: "Okno",
   ed_program_entity: "Program domu",
+  ed_override_active: "Aktywna zmiana",
+  ed_frost_preset: "Ochrona przed mrozem · Ustawienia wstępne",
   ed_override_until: "Zmiana do",
   override_until: "Zmiana do {time}",
   ed_target_entity: "Temperatura komfortu",

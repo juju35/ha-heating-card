@@ -158,6 +158,8 @@ export default {
   ed_schedule: "Розклад",
   ed_window: "Вікно",
   ed_program_entity: "Програма будинку",
+  ed_override_active: "Активна тимчасова зміна",
+  ed_frost_preset: "Захист від замерзання · Передустановки",
   ed_override_until: "Тимчасова зміна до",
   override_until: "Тимчасова зміна до {time}",
   ed_target_entity: "Комфортна температура",

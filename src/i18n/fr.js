@@ -156,6 +156,8 @@ export default {
   ed_schedule: "Planning",
   ed_window: "Fenêtre",
   ed_program_entity: "Programme de la maison",
+  ed_override_active: "Dérogation active",
+  ed_frost_preset: "Hors-gel · Préréglages",
   ed_override_until: "Dérogation jusqu’à",
   override_until: "Dérogation jusqu’à {time}",
   ed_target_entity: "Consigne de confort",

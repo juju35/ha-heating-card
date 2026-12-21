@@ -154,6 +154,8 @@ export default {
   ed_schedule: "Tidsplan",
   ed_window: "Vindue",
   ed_program_entity: "Husets program",
+  ed_override_active: "Aktiv tilsidesættelse",
+  ed_frost_preset: "Frostsikring · Forudindstillinger",
   ed_override_until: "Tilsidesat indtil",
   override_until: "Tilsidesat indtil {time}",
   ed_target_entity: "Komfortmål",

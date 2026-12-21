@@ -156,6 +156,8 @@ export default {
   ed_schedule: "Programma",
   ed_window: "Finestra",
   ed_program_entity: "Programma della casa",
+  ed_override_active: "Modifica temporanea attiva",
+  ed_frost_preset: "Antigelo · Preimpostazioni",
   ed_override_until: "Modifica temporanea fino alle",
   override_until: "Modifica temporanea fino alle {time}",
   ed_target_entity: "Temperatura di comfort",

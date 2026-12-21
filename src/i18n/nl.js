@@ -154,6 +154,8 @@ export default {
   ed_schedule: "Schema",
   ed_window: "Raam",
   ed_program_entity: "Huisprogramma",
+  ed_override_active: "Afwijking actief",
+  ed_frost_preset: "Vorstbeveiliging · Voorinstellingen",
   ed_override_until: "Afwijking tot",
   override_until: "Afwijking tot {time}",
   ed_target_entity: "Comfortdoel",
