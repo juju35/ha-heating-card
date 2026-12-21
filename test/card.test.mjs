@@ -1446,3 +1446,74 @@ test("external regulation (#81): the comfort target on a helper, the demand from
   assert.equal(c._model(c._zones()[0]).heating, true);
   c.disconnectedCallback();
 });
+
+test("external target fails closed, recovers and routes a pending tap on detach (#84)", () => {
+  const hass = mockHass();
+  const entity = "climate.salon_thermostat";
+  const helper = "input_number.comfort";
+  const st = hass.states[entity];
+  st.state = "heat";
+  Object.assign(st.attributes, { temperature: 30, target_temp_low: 7, target_temp_high: 30 });
+  const c = card({ entity, target_entity: helper }, hass);
+  for (const state of [null, "unknown", "unavailable", "", "17x", "NaN", "Infinity"]) {
+    if (state !== null) hass.states[helper] = { state, attributes: {} };
+    c.hass = hass;
+    const z = c._zones()[0];
+    assert.equal(c._model(z).target, null);
+    assert.equal(c._model(z).range, null);
+    assert.match(html(c), /Target · Unavailable/);
+    assert.doesNotMatch(html(c), /data-action="temp/);
+    for (const bound of [undefined, "low", "high"]) c._step(z, 1, bound);
+    assert.ok(!c._pending);
+  }
+  hass.states[helper] = { state: "19", attributes: { step: 0.5 } };
+  c.hass = hass;
+  assert.match(html(c), /aria-valuenow="19"/);
+  c._step(c._zones()[0], 1);
+  c.disconnectedCallback();
+  assert.deepEqual(plain(c.calls), [["input_number", "set_value", { entity_id: helper, value: 19.5 }]]);
+});
+
+test("a helper lost during debounce receives no pending command (#84)", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const hass = mockHass();
+  const helper = "number.comfort";
+  hass.states[helper] = { state: "19", attributes: {} };
+  const c = card({ entity: "climate.salon_thermostat", target_entity: helper }, hass, load().HeatingCard);
+  c._step(c._zones()[0], -1);
+  hass.states[helper] = { state: "unknown", attributes: {} };
+  c.hass = hass;
+  hass.states[helper] = { state: "21", attributes: {} };
+  c.hass = hass;
+  assert.equal(c._model(c._zones()[0]).target, 21);
+  t.mock.timers.tick(1000);
+  c.disconnectedCallback();
+  assert.deepEqual(c.calls, []);
+});
+
+test("home program and zoned overrides refresh read-only in HA time (#85)", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.parse("2030-01-15T08:45:00Z") });
+  const hass = mockHass();
+  hass.config.time_zone = "Europe/Paris";
+  hass.locale = { ...hass.locale, time_format: "24" };
+  const program = "select.house_program";
+  const sensor = "sensor.override";
+  hass.states[program] = { state: "Week", attributes: {} };
+  hass.states[sensor] = { state: "2030-01-15T09:30:00Z", attributes: {} };
+  const zones = [{ entity: "climate.salon_thermostat", override_until: sensor }, "climate.bureau_thermostat"];
+  const c = card({ zones, program_entity: program }, hass, load().HeatingOverviewCard);
+  assert.equal(html(c).split(">Home program · Week<").length, 2);
+  assert.match(html(c), /Override until 10:30/);
+  hass.states[program] = { state: "Weekend", attributes: {} };
+  c.hass = hass;
+  assert.match(html(c), /Home program · Weekend/);
+  t.mock.timers.tick(45 * 60000);
+  assert.doesNotMatch(html(c), /Override until/);
+  for (const state of ["unknown", "unavailable", "invalid", "2030-02-30T12:00:00Z", "2030-01-15T09:29:00Z"]) {
+    hass.states[sensor] = { state, attributes: {} };
+    c.hass = hass;
+    assert.doesNotMatch(html(c), /Override until/);
+  }
+  c.disconnectedCallback();
+  assert.deepEqual(c.calls, []);
+});

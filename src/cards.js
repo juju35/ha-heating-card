@@ -354,6 +354,7 @@ export class HeatingCard extends HTMLElement {
     this._toggled = new Map();
     this._timer = null;
     clearInterval(this._tick);
+    clearTimeout(this._overrideTimer);
     // No energy asked for, nor drawn, while off the page; asked again once back.
     this._gone = true;
     this._energyForget();
@@ -363,12 +364,16 @@ export class HeatingCard extends HTMLElement {
     this._levelBusy = null;
     // Detached mid-debounce (dashboard edit, zoom): the pending target is sent now instead of being lost.
     const p = this._pending;
-    if (p && !p.sent && this._hass) this._call("climate", "set_temperature", { entity_id: p.entity, ...p.data });
+    if (p && !p.sent && this._hass) this._sendTarget(p);
     this._pending = null;
   }
 
   setConfig(config) {
     if (!config) throw new Error("Invalid configuration");
+    // A queued tap belongs to the old target, which may have changed.
+    clearTimeout(this._tempTimer);
+    clearTimeout(this._settleTimer);
+    this._pending = null;
     this._config = {
       show_title: true,
       show_subtitle: true,
@@ -392,6 +397,12 @@ export class HeatingCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    const pending = this._pending;
+    if (pending?.helper && !this._extTarget({ target_entity: pending.entity })) {
+      clearTimeout(this._tempTimer);
+      clearTimeout(this._settleTimer);
+      this._pending = null;
+    }
     this._settle();
     this._update();
   }
@@ -526,7 +537,7 @@ export class HeatingCard extends HTMLElement {
 
   // Every entity the card shows, for the render signature.
   _ids(zones) {
-    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || []), z.target_entity, z.heating_entity, ...listOf(z.info).map((x) => (typeof x === "object" ? x.entity : x))]).filter(Boolean);
+    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || []), z.target_entity, z.override_until, z.heating_entity, ...listOf(z.info).map((x) => (typeof x === "object" ? x.entity : x))]).filter(Boolean);
   }
 
   // ── Render loop: only when something shown changed (Home Assistant replaces a state object when it changes) ──
@@ -541,7 +552,7 @@ export class HeatingCard extends HTMLElement {
     const zones = this._zones();
     const h = this._hass;
     const ids = this._ids(zones);
-    const sig = [lang(h, this._config), h.entities, h.areas, h.floors, h.themes?.darkMode, this._unit(), this._zoomed, this._zone, this._pending, this._toggled, this._weekVersion, ...ids.map((id) => h.states[id])];
+    const sig = [h.config?.time_zone, h.locale?.time_format, lang(h, this._config), h.entities, h.areas, h.floors, h.themes?.darkMode, this._unit(), this._zoomed, this._zone, this._pending, this._toggled, this._weekVersion, ...ids.map((id) => h.states[id])];
     if (this._sig && sig.length === this._sig.length && sig.every((v, i) => v === this._sig[i])) return;
     this._zonesNow = zones;
     for (const z of zones) if (z.schedule) this._loadWeek(z.schedule);
@@ -553,6 +564,7 @@ export class HeatingCard extends HTMLElement {
     const key = this._byPointer ? null : focusKey(active);
     let html;
     try {
+      this._nextOverride = null;
       html = this._render(zones);
     } catch (err) {
       // A state the card cannot draw: the signature is not kept, so the next update tries again instead of the card
@@ -564,6 +576,10 @@ export class HeatingCard extends HTMLElement {
     }
     this._renderError = false;
     this._sig = sig;
+    clearTimeout(this._overrideTimer);
+    if (!this._gone && this._nextOverride) {
+      this._overrideTimer = setTimeout(() => this._refresh(), Math.min(2147483647, Math.max(0, this._nextOverride - Date.now())));
+    }
     morph(this.shadowRoot, html);
     this._fitPill();
     // A new <ha-card> (first render) shows its content once Home Assistant has rendered it, a microtask later: the
@@ -639,9 +655,10 @@ export class HeatingCard extends HTMLElement {
   // its bounds and its step; null without one, or while it does not read.
   _extTarget(z) {
     const st = z.target_entity ? this._st(z.target_entity) : null;
-    const v = numOf(st);
-    if (v == null) return null;
-    const a = st.attributes;
+    if (unavailable(st) || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(String(st.state).trim())) return null;
+    const v = Number(st.state);
+    if (!Number.isFinite(v)) return null;
+    const a = st.attributes || {};
     const p = this._pending;
     const value = p?.entity === z.target_entity && p.data.temperature != null ? p.data.temperature : v;
     return { entity: z.target_entity, value, min: Number(a.min ?? 7), max: Number(a.max ?? 35), step: Number(a.step) || (this._unit() === "°F" ? 1 : 0.5) };
@@ -672,8 +689,12 @@ export class HeatingCard extends HTMLElement {
       // technical setpoint (a valve opened at 30 °C, closed at 7 °C).
       const ext = this._extTarget(z);
       m.extTarget = ext;
-      m.range = ext ? null : this._range(st);
-      m.target = ext ? ext.value : m.range ? null : this._target(st);
+      m.range = z.target_entity ? null : this._range(st);
+      m.target = z.target_entity ? (ext?.value ?? null) : m.range ? null : this._target(st);
+      if (z.target_entity && !ext) {
+        m.targetNotice = `${this._t("target")} · ${this._t("st_unavailable")}`;
+        m.chips.push(this._chip("target", m.targetNotice, "notice"));
+      }
       // The room temperature: the sensor set by hand while it reads, else the thermostat's, else the one found.
       m.cur = (z.ownTemp ? num(z.ent.indoor_temp) : null) ?? (a.current_temperature != null ? Number(a.current_temperature) : num(z.ent.indoor_temp));
       if (m.humidity == null && a.current_humidity != null) m.humidity = Number(a.current_humidity);
@@ -808,6 +829,17 @@ export class HeatingCard extends HTMLElement {
     // Chips: an open window, a low battery, the valve, humidity, outdoor temperature and power (as in
     // ha-climate-air-card), each only if found.
     const e = z.ent;
+    if (z.override_until) {
+      const raw = this._st(z.override_until)?.state;
+      // Only absolute timestamps: a local date would depend on the browser's time zone.
+      const end = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i.test(raw) ? Date.parse(raw) : NaN;
+      // Date.parse can roll 30 February into March.
+      if (end > Date.now() && new Date(raw.slice(0, 10)).toISOString().startsWith(raw.slice(0, 10))) {
+        this._nextOverride = Math.min(this._nextOverride ?? end, end);
+        m.overrideText = this._t("override_until", { time: this._clock(end) });
+        m.chips.push(this._chip("timer", m.overrideText, "notice"));
+      }
+    }
     if (c.show_alerts && this._st(e.window)?.state === "on") m.chips.push(this._chip("window", this._t("window_open"), "warn", e.window));
     const battery = num(e.battery);
     // The zone's other devices low on battery or offline (a tado° radiator valve): the zone itself keeps reading. With
@@ -2257,8 +2289,11 @@ export class HeatingCard extends HTMLElement {
   // target stays shown until the entity reports it (TEMP_SETTLE at most, at once if the call is refused). `bound`
   // (low or high) moves that end of a range, which keeps at least one step between the two.
   _step(z, dir, bound) {
-    const ext = !bound && z ? this._extTarget(z) : null;
-    if (ext) return this._stepExt(ext, dir);
+    if (z?.target_entity) {
+      const ext = this._extTarget(z);
+      if (ext && !bound) this._stepExt(ext, dir);
+      return;
+    }
     const st = this._st(z?.id);
     if (!st || unavailable(st)) return;
     const a = st.attributes;
@@ -2280,23 +2315,23 @@ export class HeatingCard extends HTMLElement {
       if (cur == null) return;
       data = { temperature: next(cur, min, max) };
     }
-    this._send({ entity: z.id, data, sent: false }, (p) => this._call("climate", "set_temperature", { entity_id: p.entity, ...p.data }));
+    this._send({ entity: z.id, data, sent: false });
   }
 
   // A new target shown at once and sent once the taps stop (TEMP_DEBOUNCE), kept on screen until the entity reports
   // it (TEMP_SETTLE at most, at once if the call is refused).
-  _send(pending, call) {
+  _send(pending) {
     this._pending = pending;
     clearTimeout(this._settleTimer);
     this._refresh();
     clearTimeout(this._tempTimer);
     this._tempTimer = setTimeout(async () => {
-      const ok = await call(pending);
+      pending.sent = true;
+      const ok = await this._sendTarget(pending);
       // Tapped again meanwhile: that newer target is the one waiting.
       if (this._pending !== pending) return;
       if (!ok) this._pending = null;
       else {
-        pending.sent = true;
         this._settleTimer = setTimeout(() => {
           if (this._pending !== pending) return;
           this._pending = null;
@@ -2312,7 +2347,13 @@ export class HeatingCard extends HTMLElement {
   _stepExt(ext, dir) {
     const fix = (v) => +v.toFixed(2);
     const value = fix(Math.min(ext.max, Math.max(ext.min, Math.round((ext.value + dir * ext.step) / ext.step) * ext.step)));
-    this._send({ entity: ext.entity, data: { temperature: value }, sent: false, helper: true }, (p) => this._call(p.entity.split(".")[0], "set_value", { entity_id: p.entity, value }));
+    this._send({ entity: ext.entity, data: { temperature: value }, sent: false, helper: true });
+  }
+
+  _sendTarget(p) {
+    if (!p.helper) return this._call("climate", "set_temperature", { entity_id: p.entity, ...p.data });
+    if (!this._extTarget({ target_entity: p.entity })) return false;
+    return this._call(p.entity.split(".")[0], "set_value", { entity_id: p.entity, value: p.data.temperature });
   }
 
   // A target sent stays on screen until the entity reports it (then the entity's own value takes over).
@@ -2419,7 +2460,7 @@ export class HeatingMiniCard extends HeatingCard {
   _row(m, i) {
     const z = m.z;
     const loc = this._locale();
-    const sub = [m.status];
+    const sub = [m.status, m.targetNotice, m.overrideText].filter(Boolean);
     if (m.presetText && !m.pilot) sub.push(m.presetText);
     const alert = m.chips.find((x) => x.includes("chip warn"));
     const alertText = alert ? alert.match(/title="([^"]*)"/)?.[1] : "";
@@ -2443,6 +2484,8 @@ export class HeatingMiniCard extends HeatingCard {
       const target = this._showTarget(m) ? ` → ${this._targetText(m)}` : "";
       lines.push(`<div class="line">${svgIcon("thermometer")}<span><b>${esc(this._temp(m.cur))}</b>${esc(target)}</span></div>`);
     } else lines.push(`<div class="line">${svgIcon(m.pilot ? PILOT_ICONS[m.pilot] : "radiator")}<span><b>${esc(m.status)}</b></span></div>`);
+    if (m.targetNotice) lines.push(this._line("target", m.targetNotice));
+    if (m.overrideText) lines.push(this._line("timer", m.overrideText));
     if (m.presetText) lines.push(this._line(presetIcon(m.preset || (m.manual ? "manual" : "")), m.presetText));
     // The pilot wire radiators' energy today, and its cost with `price`.
     const kwh = c.show_sensors ? this._zoneEnergy(z) : null;
@@ -2468,7 +2511,7 @@ export class HeatingMiniCard extends HeatingCard {
       if (parts.length) lines.push(this._line("boiler", parts.join(" · ")));
     }
     // A zone of room sensors only keeps its sensor chips (humidity…): they are all it has to show (#60).
-    const chips = m.chips.filter((x) => x.includes("chip warn") || !m.online || m.sensorsOnly);
+    const chips = m.chips.filter((x) => x.includes("chip warn") || ((!m.online || m.sensorsOnly) && !x.includes("chip notice")));
     const btns = [];
     if (m.online && c.show_controls && z.id) {
       const st = this._st(z.id);

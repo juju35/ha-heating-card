@@ -268,6 +268,7 @@ language: en
 | `show_sensors` | All | `true` | Valve, battery, humidity, outdoor temperature and power chips (the overview's full card); on the mini card on one zone, the *Today … kWh* line of its pilot wire radiators |
 | `show_alerts` | All | `true` | *Window open* and *Low battery* alerts (and *Device offline* on the overview) |
 | `show_pilot_wire` | All | `true` | Pilot wire section; on the overview, the pilot wire orders and energy today of the summary and of the tiles |
+| `program_entity` | Overview | — | A read-only `select` showing the active home program once above the zones |
 | `show_schedule` | All | `true` | Weekly schedule section; on the overview, the schedule state of the tiles |
 | `show_fires` | All | `true` | A stove's or a fireplace's fires (with a flue sensor): the fire now, tonight's flue, the last 7 days, the chimney sweep and *This season* |
 | `fire_lit` | All | `60` | YAML only. Flue temperature (°C, read in °F for a °F sensor) above which a fire burns |
@@ -319,12 +320,25 @@ The `zones` option works on the overview too: its zones are then the ones shown,
 | `illustration` | `auto` | `dial` (round wall thermostat), `radiator`, `valve` (radiator valve), `stove` (pellet or wood stove), `floor` (underfloor heating), `towel` (towel rail), `pellet_boiler`, `gas_boiler` or `oil_boiler`; `auto` picks one from the integration, the device model and name, `radiator` for a pilot wire zone |
 | `icon` | — | An `mdi:` icon instead of the illustration |
 | `heating_from` | `action` | `temperature`: for a thermostat that never reports it heats (always *Idle*, e.g. an Aqara W600 over Matter), the zone counts as heating while its room temperature is below its target, in heat or auto mode (YAML only) |
+| `override_until` | — | Timestamp sensor for the end of a temporary override, displayed in Home Assistant’s time zone only while in the future |
 | `target_entity` | — | An external regulation's comfort target: an `input_number` (or a `number`) shown as the zone's target and set by − / +, its own bounds and step; the thermostat's setpoint is then never shown nor sent (see [External regulation](#external-regulation)) |
 | `heating_entity` | — | The zone's heat demand from an external regulation: a `binary_sensor`, `input_boolean` or `switch` (on), or a sensor reading `heating` / `true` / `1`; the zone heats (and reads *Heating* / *Idle*) from it instead of the thermostat |
 | `hide_controls` | — | Controls not shown for this zone (on the card itself too, for every zone): `power`, `modes`, `presets`, `target`, `timer`, `options`, `schedule` |
 | `info` | — | More readings of the zone as chips: entity ids or `{ entity, name }` (a radiator's own temperature, its technical setpoint, a sensor's battery…) (YAML only) |
 | `switch_on` / `switch_off` | `comfort` / `off` | The orders a `switch` relay sends when on and off: `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost`, `off` (e.g. `eco` / `comfort` for a relay with a diode) |
 | `entities` | Auto | Override the sensors found on the thermostat's device: `indoor_temp`, `outdoor_temp`, `humidity`, `power`, `valve`, `window`, `battery`. `battery` also takes a list (or a binary sensor, on = low) and `connectivity` a sensor or a list (off = offline): the zone's devices to watch, instead of those found (YAML only) |
+
+### Home program and temporary overrides
+
+```yaml
+type: custom:heating-overview-card
+program_entity: select.house_program
+zones:
+  - entity: climate.zone_a
+    override_until: sensor.zone_a_override_expires
+```
+
+The program is read from the select, independently of weekly schedules. Use one zone per shared thermostat. The timestamp sensor must include a time zone, for example `2030-01-15T09:30:00Z`. The notice disappears at expiry or if the sensor stops reporting a valid time. The integration handles the return to the program. In the overview editor, set the program directly and configure individual zones in YAML.
 
 ### External regulation
 
@@ -343,6 +357,8 @@ zones:
       - entity: sensor.bedroom_valve_setpoint
         name: Valve
 ```
+
+If the helper is missing, unavailable or non-numeric, the card marks the target unavailable and removes the adjustment buttons until the helper recovers.
 
 The valve's own 7 / 30 °C setpoint is neither shown nor sent: − / + call `input_number.set_value` on `target_entity`, and the zone heats while `heating_entity` is on. `show_controls: false` makes the card read-only.
 

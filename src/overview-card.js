@@ -5,7 +5,7 @@
 // actions for every zone (comfort, eco, frost protection, away, off) confirmed at the top of the card, and the zones
 // floor by floor, one tile each. A tap on a zone unfolds the full card on it (or opens its more-info dialog), the
 // detail button at the top right switches to the full card and back, and a click elsewhere brings the overview back.
-import { esc, fmtNum, numOf } from "./core.js";
+import { esc, fmtNum, numOf, unavailable } from "./core.js";
 import { svgIcon } from "./icons.js";
 import { BOOST, HEAT, IDLE, PILOT_COLORS } from "./colors.js";
 import { PILOT_ICONS, PILOT_ORDER, presetKey } from "./presets-pilot-wire.js";
@@ -186,6 +186,12 @@ export class HeatingOverviewCard extends HeatingMiniCard {
   }
 
   // ── Render ──
+  _ids(zones) {
+    const ids = super._ids(zones);
+    if (this._config.program_entity) ids.push(this._config.program_entity);
+    return ids;
+  }
+
   _render(zones) {
     if (this._zoomed || !zones.length) return HeatingCard.prototype._render.call(this, zones);
     const c = this._config;
@@ -193,6 +199,10 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     for (const m of models) m.alerts = this._alertsOf(m);
     const summary = this._summary(models);
     const parts = [this._header(c.title || c.name || this._t("title"), summary.sub, summary, this._focus(models))];
+    const program = c.program_entity && this._st(c.program_entity);
+    if (program && !unavailable(program) && program.state) {
+      parts.push(`<div class="chips">${this._chip("calendar", `${this._t("ed_program_entity")} · ${program.state}`)}</div>`);
+    }
     if (c.show_summary !== false) parts.push(this._stats(models));
     if (c.show_actions !== false) parts.push(this._actions(models));
     parts.push(this._groups(models));
@@ -354,6 +364,9 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       });
       more.push(`<span class="tline">${svgIcon("pilot")}<span class="pws">${icons.join("")}</span></span>`);
     }
+    for (const [icon, text] of [["target", m.targetNotice], ["timer", m.overrideText]]) {
+      if (text) more.push(`<span class="tline notice">${svgIcon(icon)}<span>${esc(text)}</span></span>`);
+    }
     // The zone's radiators' energy today, beside their orders.
     const kwh = c.show_pilot_wire !== false ? this._zoneEnergy(z) : null;
     if (kwh != null) more.push(`<span class="tline" title="${esc(`${this._t("ov_energy")} · ${this._kwh(kwh)}`)}">${svgIcon("energy")}<span>${esc(this._kwh(kwh))}</span></span>`);
@@ -363,7 +376,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     }
     const heat = cls.includes("active") ? '<svg class="heat" viewBox="0 0 30 44" aria-hidden="true"><path d="M6 40q-2.5-3 0-6t0-6"/><path d="M15 40q-2.5-3 0-6t0-6"/><path d="M24 40q-2.5-3 0-6t0-6"/></svg>' : "";
     const open = c.detail !== "none";
-    const label = `${z.name}: ${[m.cur != null ? this._temp(m.cur) : "", status, ...m.alerts.map((a) => a[1])].filter(Boolean).join(", ")}`;
+    const label = `${z.name}: ${[m.cur != null ? this._temp(m.cur) : "", status, m.targetNotice, m.overrideText, ...m.alerts.map((a) => a[1])].filter(Boolean).join(", ")}`;
     return (
       `<div class="${cls.join(" ")}" style="--zc:${m.color}"${open ? ` role="button" tabindex="0" data-action="open" data-zone="${i}"` : ""} aria-label="${esc(label)}">${heat}` +
       `${this._tileLook(m, icon)}${c.compact && m.alerts.length ? '<span class="adot"></span>' : ""}</div>` +
