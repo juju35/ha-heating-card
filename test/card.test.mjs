@@ -578,7 +578,7 @@ test("the illustrated header: theme, readout, ground strip and icon color follow
   // logos from images/badges/).
   hc.BRAND_LOGOS.netatmo = "data:image/png;base64,AA==";
   let h = html(card({ entity: "climate.salon_thermostat" }, mockHass(), hc.HeatingMiniCard));
-  assert.match(h, /class="banner"/);
+  assert.match(h, /class="banner w-/);
   assert.match(h, /class="bground g-heat"/);
   assert.match(h, /class="bhalo"/);
   assert.match(h, /class="bcur"[^>]*>19\.5°<\/text><text class="btgt"[^>]*>→ 21°</);
@@ -609,19 +609,21 @@ test("the illustrated header: theme, readout, ground strip and icon color follow
 test("night follows the dark theme alone (a light theme stays day after sunset), and illustration_theme forces it", () => {
   const sun = (state, darkMode = false) =>
     mockHass({}, { states: { ...mockHass().states, "sun.sun": { entity_id: "sun.sun", state, attributes: {} } }, themes: { darkMode } });
-  assert.match(html(card({}, sun("above_horizon", true))), /class="banner night"/);
-  assert.match(html(card({ illustration_theme: "day" }, sun("above_horizon", true))), /class="banner"/);
-  assert.match(html(card({}, sun("below_horizon"))), /class="banner"/, "light theme after sunset: day");
-  assert.match(html(card({}, sun("above_horizon"), hc.HeatingCard)), /class="banner"/);
-  assert.match(html(card({}, mockHass({}, { themes: { darkMode: true } }))), /class="banner night"/);
-  assert.match(html(card({ illustration_theme: "day" }, sun("below_horizon"))), /class="banner"/);
-  assert.match(html(card({ illustration_theme: "night" }, sun("above_horizon"))), /class="banner night"/);
+  assert.match(html(card({}, sun("above_horizon", true))), /class="banner night w-/);
+  assert.match(html(card({ illustration_theme: "day" }, sun("above_horizon", true))), /class="banner w-/);
+  assert.match(html(card({}, sun("below_horizon"))), /class="banner w-/, "light theme after sunset: day");
+  assert.match(html(card({}, sun("above_horizon"), hc.HeatingCard)), /class="banner w-/);
+  assert.match(html(card({}, mockHass({}, { themes: { darkMode: true } }))), /class="banner night w-/);
+  assert.match(html(card({ illustration_theme: "day" }, sun("below_horizon"))), /class="banner w-/);
+  assert.match(html(card({ illustration_theme: "night" }, sun("above_horizon"))), /class="banner night w-/);
 });
 
 test("several cards on a page keep their SVG ids apart", () => {
-  const a = html(card());
-  const b = html(card());
-  const ids = (h) => [...h.matchAll(/id="(hcb?-[\w-]+)"/g)].map((m) => m[1]);
+  // The banner's picture has none.
+  assert.doesNotMatch(html(card()).match(/<div class="banner[\s\S]*?<div class="htext"/)[0], / id="|url\(#/);
+  const a = html(card({ illustration: false }));
+  const b = html(card({ illustration: false }));
+  const ids = (h) => [...h.matchAll(/id="(hc-[\w-]+)"/g)].map((m) => m[1]);
   assert.ok(ids(a).length);
   assert.equal(ids(a).filter((id) => ids(b).includes(id)).length, 0);
 });
@@ -822,13 +824,13 @@ test("underfloor heating, towel rails and boilers: found from their integration,
 test("underfloor heating shows its floor temperature", () => {
   const h = html(card({ entity: "climate.plancher_sejour" }));
   assert.match(h, /Floor 26\.5 °C/);
-  assert.match(h, /class="glow pipe"/);
+  assert.match(h, /class="banner w-floor /);
 });
 
 test("a towel rail on Boost says its time left", () => {
   const h = html(card({ entity: "climate.seche_serviettes" }));
   assert.match(h, /Heating · 30 min left/);
-  assert.match(h, /class="towel"/);
+  assert.match(h, /class="banner w-towel /);
 });
 
 test("a pellet boiler burns as a stove: phases, pellets, flow and return in a Boiler section", () => {

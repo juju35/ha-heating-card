@@ -8,7 +8,7 @@ import { AGUA_IOT, BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, a
 import { SCHEDULES, chauffageKey, chauffageThermostat, fetchWeek, isPlan, isScheduler, ownWeek, weekNow } from "./schedules.js";
 import { FIRE_LIT, FIRE_TTL, RELOAD_BELOW, burnt, fireSessions, inUnit, loadsOf, seasonStart, statRows, sweepDate, sweepDue, tzDayStart } from "./fires.js";
 import { art, variantOf } from "./illustrations.js";
-import { BANNER_DEVICES, BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme } from "./illustrated-header.js";
+import { BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme, fitScene } from "./illustrated-header.js";
 import { BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, textWidth } from "./styles.js";
 import { listOf } from "./overview-card.js";
 import { STRINGS } from "./i18n/strings.js";
@@ -314,6 +314,10 @@ export class HeatingCard extends HTMLElement {
       t.classList.add("dot-only");
       if (title + pills() <= room) t.classList.remove("below");
     }
+    // Moved to the right over the room (a narrow card), the thermometer clears it too.
+    const moved = this.shadowRoot?.querySelector?.(".bthermo");
+    const over = moved?.getBoundingClientRect && !["none", "matrix(1, 0, 0, 1, 0, 0)"].includes(getComputedStyle(moved).transform);
+    fitScene(this.shadowRoot, `.htext :is(.name, .sub, .bst)${over ? ", .bfront :is(.bcur, .btgt)" : ""}`, 0.9);
   }
 
   // Scroll anchoring where the browser has none (Safari): the card's height changed (a state update, a section folded,
@@ -1339,38 +1343,28 @@ export class HeatingCard extends HTMLElement {
     const night = this._isNight();
     const theme = bannerTheme(m);
     const zoom = this._zoomButton();
-    const right = zoom ? 172 : 198;
     let dev = "";
-    let devW = 0;
-    let devH = 0;
-    let flat = false;
-    // A zone of room sensors only has no device to draw: its thermometer alone (#60).
-    if (!z.icon && !z.missing && (!m.sensorsOnly || m.fireplace)) {
-      const variant = variantOf(this._hass, z.id, z.illustration);
-      flat = variant === "floor";
-      const box = BANNER_DEVICES[variant] || BANNER_DEVICES.dial;
-      const [, , vw, vh] = box.vb;
-      const k = Math.min(box.w / vw, box.h / vh);
-      devW = vw * k;
-      devH = vh * k;
+    let room = "dial";
+    // A zone of room sensors only has no device to draw: its room and its thermometer (#60).
+    const drawn = !z.icon && !z.missing && (!m.sensorsOnly || m.fireplace);
+    if (drawn) {
+      // A pilot wire radiator without a thermostat is an electric one.
+      room = variantOf(this._hass, z.id, z.illustration);
+      if (room === "radiator" && m.pilot && !z.illustration) room = "heater";
       const cls = ["bdev", m.on ? "running" : "", m.heating ? "active" : "", m.boost ? "boost" : "", m.pilot ? `pw-${m.pilot}` : ""];
       if (m.pilotHeat) cls.push("active");
-      const svg = art(variant, m, `b${this._uid}`).replace(
-        '<svg viewBox="0 0 80 94" aria-hidden="true">',
-        `<svg x="${(right - devW).toFixed(1)}" y="${(80 - devH).toFixed(1)}" width="${devW.toFixed(1)}" height="${devH.toFixed(1)}" viewBox="${box.vb.join(" ")}" preserveAspectRatio="xMidYMax meet" overflow="visible">`,
-      );
-      dev = `<g class="${cls.filter(Boolean).join(" ")}" style="--hc-color:${m.color}" data-entity="${esc(this._mainEntity(z) || "")}">${svg}</g>`;
+      dev = `class="${cls.filter(Boolean).join(" ")}" style="--hc-color:${m.color}" data-entity="${esc(this._mainEntity(z) || "")}"`;
     }
     const loc = this._locale();
     const cur = m.cur != null ? `${fmtNum(loc, m.cur)}°` : "";
     const tgt = this._showTarget(m) ? `→ ${m.range ? `${fmtNum(loc, m.range.low)}–${fmtNum(loc, m.range.high)}` : fmtNum(loc, m.target)}°` : "";
     const level = m.cur != null ? m.cur / 30 : BANNER_LEVELS[theme];
-    const scene = bannerScene({ theme, night, uid: this._uid, dev, devW, devH, right, cur, tgt, level, active: m.heating || (m.pilot?.startsWith("comfort") && m.on), flat });
+    const scene = bannerScene({ theme, night, room, m: drawn ? m : null, dev, cur, tgt, level, active: m.heating || (m.pilot?.startsWith("comfort") && m.on) });
     const color = this._iconColor(summary.models || [m], m);
     const icon = z.icon && this._zonesNow?.length === 1 ? `<ha-icon icon="${esc(z.icon)}"></ha-icon>` : svgIcon((summary.models || [m]).every((x) => x.sensorsOnly && !x.fireplace) ? "thermometer" : m.online && m.on ? "fire" : "radiator_off");
-    const vars = `--hc-sw:${Math.ceil(200 - scene.tx + 8)}px;--hc-dw:${Math.ceil(200 - scene.devX + 4)}px;--hc-zw:${zoom ? 36 : 8}px`;
+    const vars = `${scene.vars};--hc-zw:${zoom ? 36 : 8}px`;
     return (
-      `<div class="banner${night ? " night" : ""}" style="${vars}">${scene.svg}<div class="bground g-${theme}"></div>` +
+      `<div class="banner${night ? " night" : ""} w-${room} t-${theme}${zoom ? " zoomed" : ""}" style="${vars}">${scene.svg}<div class="bground g-${theme}"></div>` +
       `<div class="htext"><div class="badge${summary.heating ? " heating" : ""}" style="--hc-color:${color}" title="${esc(summary.status)}">${icon}${this._brand(z)}</div>` +
       `<div class="titles"><div class="trow"><div class="name">${esc(title)}</div>` +
       `<span class="st bst${summary.heating ? " heating" : ""}" style="--hc-color:${color}" title="${esc(summary.status)}" role="status"><span class="dot"></span><span class="stt">${esc(summary.status)}</span></span></div>` +

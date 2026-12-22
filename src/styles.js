@@ -279,11 +279,39 @@ export const textWidth = (el) => {
 };
 
 export const BANNER_STYLE = `
-  .banner { position: relative; overflow: hidden; flex: none; height: 90px; margin: -12px -12px 0; color: #0d2a45;
-            background: linear-gradient(90deg, #f1f8ff 0%, #e2f1fd 34%, #b9def8 70%, #9fd0f3 100%); }
-  .banner.night { color: #fff; background: linear-gradient(90deg, #1b2f52 0%, #15284a 36%, #0f1f3d 72%, #0a1830 100%); }
-  .bscene { position: absolute; right: 0; bottom: 10px; width: 200px; height: 80px;
-            -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14%); mask-image: linear-gradient(90deg, transparent 0, #000 14%); }
+  .banner { position: relative; overflow: hidden; flex: none; height: 90px; margin: -12px -12px 0; color: #0d2a45; container: hc-banner / inline-size;
+            --skirt: #fff; --stripe: rgba(255,255,255,.28); background: linear-gradient(var(--w1), var(--w2)); }
+  .banner.night { color: #fff; --skirt: #3f4656; --stripe: rgba(255,255,255,.025); }
+  /* The wall of each room: striped paper over a skirting board, bare or bricks (drawn in the picture), planks, and the
+     floor cut through (tiles, screed, insulation) with a heated floor. */
+  .w-dial { --w1: #eef6ec; --w2: #d3e6d2; } .night.w-dial { --w1: #26352b; --w2: #33463a; }
+  .w-radiator { --w1: #eaf4fb; --w2: #cfe3f2; } .night.w-radiator { --w1: #24344a; --w2: #30445e; }
+  .w-heater { --w1: #e8f2fa; --w2: #c9deee; } .night.w-heater { --w1: #1f2c3d; --w2: #2c3d54; }
+  .w-valve { --w1: #fdf6e6; --w2: #f3e3c1; } .night.w-valve { --w1: #2f2d2a; --w2: #403c35; }
+  .w-stove { --w1: #fbeedd; --w2: #f3d9b8; } .night.w-stove { --w1: #35291f; --w2: #453427; }
+  .w-floor { --w1: #fdf3e8; --w2: #f7dfc6; } .night.w-floor { --w1: #33291f; --w2: #443526; }
+  .w-towel { --w1: #e6f6f7; --w2: #c3e3e8; } .night.w-towel { --w1: #1d3339; --w2: #294850; }
+  .w-pellet_boiler { --w1: #efe6d8; --w2: #d6c6ac; } .night.w-pellet_boiler { --w1: #322d26; --w2: #43392e; }
+  .w-gas_boiler { --w1: #eef6f0; --w2: #d2e5d8; } .night.w-gas_boiler { --w1: #25342c; --w2: #33463b; }
+  .w-oil_boiler { --w1: #e9e2d5; --w2: #cfc3ae; } .night.w-oil_boiler { --w1: #2f2b25; --w2: #3f3930; }
+  .banner:is(.w-dial, .w-radiator, .w-heater, .w-valve) { background: linear-gradient(var(--skirt), var(--skirt)) 0 calc(100% - 10px) / 100% 6px no-repeat,
+            repeating-linear-gradient(90deg, var(--stripe) 0 8px, transparent 8px 16px), linear-gradient(var(--w1), var(--w2)); }
+  .banner.w-stove { --plank: #dcb98d; background: repeating-linear-gradient(transparent 0 11.2px, var(--plank) 11.2px 12px), linear-gradient(var(--w1), var(--w2)); }
+  .banner.night.w-stove { --plank: #2a1f17; }
+  .banner.w-floor { --tile: #d8dfe5; --joint: #b3bdc6; --screed: #c9b59a; --wool: #f0c94e;
+            background: repeating-linear-gradient(90deg, var(--joint) 0 1px, transparent 1px 24px) 0 60px / 100% 5px no-repeat, linear-gradient(var(--tile), var(--tile)) 0 60px / 100% 5px no-repeat,
+            linear-gradient(var(--wool), var(--wool)) 0 76px / 100% 4px no-repeat, linear-gradient(var(--screed), var(--screed)) 0 65px / 100% 15px no-repeat, linear-gradient(var(--w1), var(--w2)); }
+  .banner.night.w-floor { --tile: #59626d; --joint: #434b55; --screed: #4a3d30; --wool: #7a6530; }
+  /* The picture: the room (.bscene) fades in after the title and the readout, the thermometer and the device (.bfront)
+     stay whole. A narrower banner cuts --hc-c px of the room at the right, then the thermometer goes up to --hc-s px to
+     the right, over the room: the title keeps its width. Clear of the detail button, the picture starts 26 px in. */
+  .banner { --z: 0px; }
+  .banner.zoomed { --z: 26px; }
+  .bscene, .bfront, .htext { --lack: max(0px, 460px + var(--z) - 100cqw); --cut: min(var(--hc-c), var(--lack)); --go: clamp(0px, var(--lack) - var(--cut), var(--hc-s)); }
+  .bscene, .bfront { position: absolute; right: calc(var(--z) - var(--cut)); bottom: 10px; width: 230px; height: 80px; overflow: hidden; pointer-events: none; }
+  .bscene { -webkit-mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px), #000 calc(100% - var(--sf2, 0px)), transparent); mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px), #000 calc(100% - var(--sf2, 0px)), transparent); }
+  .zoomed .bscene { --sf2: 14px; }
+  .bthermo { transform: translateX(var(--go)); }
   .bground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; }
   .g-heat { background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.55) 0 1px, transparent 1px 12px), linear-gradient(90deg, #ffb36b, #e8572e); box-shadow: inset 0 2px 0 #ffcf9a; }
   .night .g-heat { background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.25) 0 1px, transparent 1px 12px), linear-gradient(90deg, #7a3a1e, #5a2414); box-shadow: inset 0 2px 0 #8a4a2a; }
@@ -293,8 +321,8 @@ export const BANNER_STYLE = `
   .night .g-frost { background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.25) 0 1px, transparent 1px 12px), linear-gradient(90deg, #2a4a6a, #1c3552); box-shadow: inset 0 2px 0 #3a5c80; }
   .g-off { background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.55) 0 1px, transparent 1px 12px), linear-gradient(90deg, #d3d8de, #aab2bb); box-shadow: inset 0 2px 0 #e6e9ed; }
   .night .g-off { background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.2) 0 1px, transparent 1px 12px), linear-gradient(90deg, #3a414b, #2b3139); box-shadow: inset 0 2px 0 #4a525d; }
-  /* The title on the sky, up to the thermometer. */
-  .htext { position: absolute; left: 12px; top: 0; bottom: 10px; right: calc(var(--hc-sw) + 4px); display: flex; align-items: center; gap: 10px; min-width: 0; }
+  /* The title on the wall, up to the thermometer. */
+  .htext { position: absolute; left: 12px; top: 0; bottom: 10px; right: calc(var(--hc-t) - var(--cut) - var(--go) + var(--z) + 8px); display: flex; align-items: center; gap: 10px; min-width: 0; }
   .htext .titles { flex: 1 1 auto; min-width: 0; align-self: center; padding-top: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
   /* The status pill on the title's row, in the icon's colour, when the whole title and the pill's whole label fit
      there (measured, see _fitPill). */
@@ -330,32 +358,41 @@ export const BANNER_STYLE = `
   .banner.night .zoom { color: #fff; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
   .banner .zoom:hover { background: rgba(255,255,255,.75); }
   .banner.night .zoom:hover { background: rgba(255,255,255,.22); }
-  /* The scene: thermometer and readout in the theme's color, the zone's device drawn by \`art\`. */
-  .btube { fill: #fff; stroke: #d3d9e0; }
-  .night .btube { fill: #2a3446; stroke: #55617a; }
-  .bmerc, .bbulb { fill: var(--bc); }
+  /* The thermometer and its readout in the theme's color, the device's texts. */
+  .t-heat { --bm: #ef5b3a; --bc: #c9481c; } .t-eco { --bm: #2e9e5b; --bc: #1f8a4a; } .t-frost { --bm: #3f97d8; --bc: #1f6fae; } .t-off { --bm: #8b98a8; --bc: #4a5563; }
+  .night.t-heat { --bc: #ffb48a; } .night.t-eco { --bc: #8fe0a8; } .night.t-frost { --bc: #a9d8ff; } .night.t-off { --bc: #dfe5ea; }
+  .bshow { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 700; text-anchor: middle; fill: var(--hc-color); }
+  .bshow.dark { fill: #4a5563; }
+  .bnote { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 700; text-anchor: middle; fill: #4a3a2c; }
+  .btube { fill: #fff; stroke: #c3ccd6; stroke-width: .8; }
+  .night .btube { fill: #c4cdd8; }
+  .bmerc, .bbulb { fill: var(--bm); }
   .bmerc { transform-box: fill-box; transform-origin: 50% 100%; }
   .bmerc.rise { animation: hcb-rise 3.2s ease-in-out infinite; }
   .bcur { font: 700 13px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--bc); }
-  .btgt { font: 400 6.4px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #5c6470; }
-  .night .btgt { fill: #a0a6ae; }
+  .btgt { font: 500 7.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #5c6470; }
+  .night .btgt { fill: #c3cfde; }
   .bhalo { opacity: .2; animation: hcb-glow 3.2s ease-in-out infinite; }
   .night .bhalo { opacity: .16; }
   .bleaf { fill: #43a047; opacity: .85; transform-box: fill-box; transform-origin: 30% 100%; animation: hcb-sway 4s ease-in-out infinite; }
-  .bflake path { fill: none; stroke: #9fd0f3; stroke-width: .9; stroke-linecap: round; }
+  .bflake path { fill: none; stroke: #5fb4ea; stroke-width: 1.1; stroke-linecap: round; }
   .bflake { animation: hcb-fall 4.5s ease-in-out infinite; }
   .bflake.f1 { animation-delay: -1.5s; }
   .bflake.f2 { animation-delay: -3s; }
-  .bdev { cursor: pointer; filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)); }
+  .bdev { cursor: pointer; pointer-events: auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)); }
   .night .bdev { filter: drop-shadow(0 0 4px rgba(255,255,255,.22)); }
   .bdev:focus-visible { outline: none; }
   @keyframes hcb-rise { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.06); } }
   @keyframes hcb-glow { 0%, 100% { opacity: .12; } 50% { opacity: .26; } }
   @keyframes hcb-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
   @keyframes hcb-fall { 0% { opacity: 0; transform: translate(0, -3px); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(1px, 5px); } }
-  /* Narrow card: the device alone, then the sky alone. */
-  @container (max-width: 340px) { .bthermo { display: none; } .htext { right: calc(var(--hc-dw) + 4px); } }
-  @container (max-width: 190px) { .bscene { display: none; } .htext { right: var(--hc-zw, 8px); } }
+  /* Narrow card: the room and its device drawn smaller, then the wall alone. */
+  @container hc-banner (max-width: 364px) {
+    .bthermo { display: none; }
+    .bscene, .bfront { width: 172px; height: 60px; --cut: calc(var(--hc-c) * .75); }
+    .htext { --cut: calc(var(--hc-c) * .75); right: calc(var(--hc-d) * .75 - var(--cut) + var(--z) + 6px); }
+  }
+  @container hc-banner (max-width: 214px) { .bscene, .bfront { display: none; } .htext { right: var(--hc-zw, 8px); } }
 `;
 
 export const FULL_STYLE = `
