@@ -1,6 +1,7 @@
 // ── Discovery ──────────────────────────────────────────────────────────────────────────────────────────────────
 import { CLIMATE_FAN_MODE, CLIMATE_TURN_OFF, CLIMATE_TURN_ON } from "./feature-flags-timings.js";
 import { pilotMode } from "./presets-pilot-wire.js";
+import { PLAN_PREFIX, chauffageThermostat, isPlan } from "./schedules.js";
 
 export const dc = (cls) => (st) => st?.attributes.device_class === cls;
 
@@ -310,13 +311,27 @@ export const schedulersFor = (hass, ids, targets) => {
   return ids.filter((id) => id.startsWith("switch.") && Array.isArray(hass.states[id]?.attributes?.timeslots) && (hass.states[id].attributes.entities || []).some((e) => want.has(e)));
 };
 
+// The plan sensor Schedule Creator keeps for one of `targets`, else Chauffage's planned preset sensor of the thermostat
+// (#89): both are a zone's `schedule`.
+export const plannerFor = (hass, targets) => {
+  const wanted = targets.filter(Boolean);
+  const plan = wanted.map((id) => `${PLAN_PREFIX}${id.replace(".", "_")}`).find((id) => isPlan(hass.states[id]));
+  if (plan) return plan;
+  return Object.keys(hass.entities || {}).find((id) => hass.entities[id].platform === "chauffage" && hass.entities[id].translation_key === "planned_preset" && hass.states[id] && wanted.includes(chauffageThermostat(hass, id)));
+};
+
 // A found zone's schedule: its schedule helper, else the Scheduler switches acting on it (`schedulers`, the first as
-// `schedule`; the card shows the one enabled at the time, the zones being kept while the entities do not change).
+// `schedule`; the card shows the one enabled at the time, the zones being kept while the entities do not change), else
+// the week of another planner.
 export const withScheduler = (zone, hass, ids, targets) => {
   if (zone.schedule) return zone;
   const found = schedulersFor(hass, ids, targets);
   if (found.length) zone.schedule = found[0];
   if (found.length > 1) zone.schedulers = found;
+  if (!found.length) {
+    const planner = plannerFor(hass, targets);
+    if (planner) zone.schedule = planner;
+  }
   return zone;
 };
 

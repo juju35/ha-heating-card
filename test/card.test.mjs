@@ -233,6 +233,74 @@ test("Scheduler: found for a zone without schedule helper, the enabled one shown
   assert.equal(c._zones().find((z) => z.id === "climate.chambre_vanne").schedule, "switch.schedule_a");
 });
 
+test("Schedule Creator: the plan sensor of a zone's thermostat or radiator is drawn, nothing fetched (#89)", () => {
+  const hass = mockHass();
+  const plan = "sensor.schedule_creator_plan_climate_chambre_vanne";
+  const day = "0-420@heat:17#0|420-540@heat:20.5#0|540-1020@off#0|1000-1440@set:19#1";
+  const st = { entity_id: plan, state: "running", attributes: { friendly_name: "Plan Bedroom", week: [day, day, day, day, day, "", "480-1320@heat#0"].join("/"), week_start: "2026-12-21", current_blocked: "off" } };
+  hass.states = { ...hass.states, [plan]: st };
+  const asked = [];
+  hass.callWS = (msg) => {
+    asked.push(msg);
+    return Promise.resolve({});
+  };
+  const week = plain(hc.planWeek(st));
+  // The slot that turns the heating off is left out, a slot without temperature has none.
+  assert.deepEqual(week[0], [[0, 420, 17], [420, 540, 20.5], [1000, 1440, 19]]);
+  assert.deepEqual([week[5], week[6]], [[], [[480, 1320]]]);
+  // A pilot wire radiator's plan: its orders.
+  const wire = (week) => plain(hc.planWeek({ state: "idle", attributes: { week, week_start: "2026-12-21" } }))[0];
+  assert.deepEqual(wire("0-360@Eco#0|360-540@Confort__1#0|540-600@Arr_t#0//////"), [[0, 360, null, "Eco"], [360, 540, null, "Confort__1"], [540, 600]]);
+  // Overlapping slots: the earlier one wins.
+  assert.deepEqual(wire("0-420@heat:17#0|400-540@heat:20#1//////"), [[0, 420, 17], [420, 540, 20]]);
+  // Found for the zone on its own.
+  assert.equal(plain(hc.discoverZones(hass)).find((z) => z.entity === "climate.chambre_vanne").schedule, plan);
+  const c = card({ entity: "climate.chambre_vanne", schedule: plan, collapsed: [] }, hass);
+  assert.equal((html(c).match(/class="slot"/g) || []).length, 16);
+  assert.match(html(c), /Schedule · Plan Bedroom/);
+  assert.ok(!asked.some((m) => m.type === "call_service" || m.type === "schedule/list"));
+  // No enabled schedule in an active profile; then a slot whose condition is not met.
+  c.hass = { ...hass, states: { ...hass.states, [plan]: { ...st, state: "none" } } };
+  assert.match(html(c), /<b>Disabled<\/b>/);
+  c.hass = { ...hass, states: { ...hass.states, [plan]: { ...st, attributes: { ...st.attributes, current_blocked: "on" } } } };
+  assert.match(html(c), /<b>Off<\/b>/);
+});
+
+test("Chauffage: the week comes from chauffage.get_week for the sensor's thermostat (#89)", async () => {
+  const hass = mockHass();
+  const id = "sensor.bedroom_planned_preset";
+  const st = { entity_id: id, state: "eco", last_updated: "chauffage-1", attributes: { friendly_name: "Bedroom Planned preset", preset_name: "Eco" } };
+  hass.states = { ...hass.states, [id]: st };
+  hass.entities = { ...hass.entities, [id]: { entity_id: id, platform: "chauffage", translation_key: "planned_preset", device_id: "chauffage_bedroom" } };
+  hass.devices = { ...hass.devices, chauffage_bedroom: { id: "chauffage_bedroom", name: "Bedroom", identifiers: [["chauffage", "01ABC_climate.chambre_vanne"]] } };
+  const day = [{ start: "00:00", end: "06:30", preset: "eco" }, { start: "06:30", end: "22:00", preset: "comfort", hvac_mode: "heat" }, { start: "22:00", end: "24:00", preset: null, hvac_mode: "off" }];
+  const asked = [];
+  hass.callWS = async (msg) => {
+    asked.push(msg);
+    if (msg.domain === "chauffage") return { response: { "climate.chambre_vanne": { schedule: "normal", monday: day, tuesday: day, wednesday: day, thursday: day, friday: day, saturday: day, sunday: day } } };
+    throw new Error("unsupported");
+  };
+  assert.equal(hc.chauffageThermostat(hass, id), "climate.chambre_vanne");
+  assert.equal(hc.chauffageThermostat(hass, "climate.chambre_vanne"), null);
+  assert.equal(plain(hc.discoverZones(hass)).find((z) => z.entity === "climate.chambre_vanne").schedule, id);
+  const c = card({ entity: "climate.chambre_vanne", schedule: id, collapsed: [] }, hass);
+  assert.match(html(c), /<b>On<\/b>/);
+  await tick();
+  assert.deepEqual(plain(asked.find((m) => m.domain === "chauffage")), { type: "call_service", domain: "chauffage", service: "get_week", service_data: { entity_id: ["climate.chambre_vanne"] }, return_response: true });
+  // The slot that is off is left out.
+  assert.deepEqual(plain(hc.SCHEDULES.get(id).week)[0], [[0, 390, null, "eco"], [390, 1320, null, "comfort"]]);
+  assert.equal((html(c).match(/class="slot"/g) || []).length, 14);
+  assert.match(html(c), /06:30 AM–10:00 PM · Comfort/);
+  // Another schedule activated: the week is asked for again.
+  const before = asked.filter((m) => m.domain === "chauffage").length;
+  c.hass = { ...hass, states: { ...hass.states, "select.chauffage_schedule": { state: "Away", attributes: {} }, [id]: { ...st } } };
+  await tick();
+  assert.equal(asked.filter((m) => m.domain === "chauffage").length, before + 1);
+  // The thermostat paused: the sensor is unavailable.
+  c.hass = { ...hass, states: { ...hass.states, [id]: { ...st, state: "unavailable" } } };
+  assert.match(html(c), /<b>Disabled<\/b>/);
+});
+
 test("the schedule section folds back when clicking elsewhere on the page", () => {
   const c = card({ entity: "climate.salon_thermostat", schedule: "schedule.salon_chauffage" });
   assert.match(html(c), /data-section="schedule" aria-expanded="false"/);

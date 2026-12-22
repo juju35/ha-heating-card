@@ -5,7 +5,7 @@ import { BOOST, HEAT, IDLE, MODE_COLORS, MODE_ICONS, PILOT_COLORS } from "./colo
 import { COMFORT_TAGS, PILOT_ICONS, PILOT_ORDER, pilotMode, presetIcon, presetKey } from "./presets-pilot-wire.js";
 import { BATTERY_LOW, CLIMATE_FAN_MODE, ENERGY_RETRY, ENERGY_TTL, LEVEL_WAIT, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
 import { AGUA_IOT, BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, isFanOnly, nameOf, pilotEnergyOf, pilotPowerOf, roleFor, sharedDevices, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
-import { SCHEDULES, fetchWeek, isScheduler, schedulerWeek, weekNow } from "./schedules.js";
+import { SCHEDULES, chauffageKey, chauffageThermostat, fetchWeek, isPlan, isScheduler, ownWeek, weekNow } from "./schedules.js";
 import { FIRE_LIT, FIRE_TTL, RELOAD_BELOW, burnt, fireSessions, inUnit, loadsOf, seasonStart, statRows, sweepDate, sweepDue, tzDayStart } from "./fires.js";
 import { art, variantOf } from "./illustrations.js";
 import { BANNER_DEVICES, BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme } from "./illustrated-header.js";
@@ -600,9 +600,9 @@ export class HeatingCard extends HTMLElement {
   // a newer one loads.
   _loadWeek(id) {
     const st = this._st(id);
-    // A Scheduler component switch carries its week in its attributes: nothing to fetch.
-    if (isScheduler(st)) return;
-    const key = st?.last_updated || st?.last_changed || st?.state;
+    // A Scheduler component switch or a Schedule Creator plan carries its week in its attributes: nothing to fetch.
+    if (isScheduler(st) || isPlan(st)) return;
+    const key = `${st?.last_updated || st?.last_changed || st?.state}${chauffageThermostat(this._hass, id) ? `|${chauffageKey(this._hass)}` : ""}`;
     const kept = SCHEDULES.get(id);
     if (kept?.key === key) {
       if (kept.loading) kept.waiting.add(this);
@@ -2082,10 +2082,16 @@ export class HeatingCard extends HTMLElement {
       const sameDay = next.toDateString() === now.toDateString();
       when = sameDay ? time.format(next) : `${new Intl.DateTimeFormat(loc, { weekday: "short" }).format(next)} ${time.format(next)}`;
     }
-    // A Scheduler component switch: on means enabled; on or off then comes from its slots (#54).
-    if (isScheduler(st)) {
-      if (st.state !== "on") return { on: false, text: this._t("sch_disabled") };
-      const n = weekNow(schedulerWeek(this._hass, st), now);
+    // A Scheduler component switch: on means enabled; on or off then comes from its slots (#54). So it is for a Schedule
+    // Creator plan, and for Chauffage's sensor, unavailable while its thermostat is paused (#89).
+    const chauffage = !!chauffageThermostat(this._hass, id);
+    const own = ownWeek(this._hass, st) || (chauffage && { week: SCHEDULES.get(id)?.week, enabled: st.state !== "unavailable" });
+    if (own) {
+      if (!own.enabled) return { on: false, text: this._t("sch_disabled") };
+      // A slot whose condition is not met does nothing; a week not read yet says no time.
+      if (own.held) return { on: false, text: this._t("sch_off") };
+      if (!own.week) return { on: st.state !== "unknown", text: this._t(st.state !== "unknown" ? "sch_on" : "sch_off") };
+      const n = weekNow(own.week, now);
       when = "";
       if (n.next) when = n.next.toDateString() === now.toDateString() ? time.format(n.next) : `${new Intl.DateTimeFormat(loc, { weekday: "short" }).format(n.next)} ${time.format(n.next)}`;
       return { on: n.on, text: n.on ? (when ? this._t("sch_on_until", { time: when }) : this._t("sch_on")) : when ? this._t("sch_off_until", { time: when }) : this._t("sch_off") };
@@ -2103,7 +2109,8 @@ export class HeatingCard extends HTMLElement {
     const label = `${this._t("schedule")} · ${st.attributes.friendly_name || z.schedule}`;
     const closed = this._isCollapsed("schedule");
     let body = `<div class="sched-state" role="button" tabindex="0" data-entity="${esc(z.schedule)}"><span class="dot ${on ? "on" : "off"}"></span><b>${esc(state)}</b></div>`;
-    if (!closed && isScheduler(st)) body += this._week(schedulerWeek(this._hass, st), now, loc);
+    const own = closed ? null : ownWeek(this._hass, st);
+    if (own) body += this._week(own.week, now, loc);
     else if (!closed) {
       const entry = SCHEDULES.get(z.schedule);
       if (!entry || (entry.week === undefined && entry.loading)) body += `<div class="muted">${esc(this._t("sch_loading"))}</div>`;
