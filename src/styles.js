@@ -125,6 +125,22 @@ export const BASE_STYLE = `${ART_STYLE}
   .line .icon { width: 14px; height: 14px; }
   .line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .line b { color: var(--primary-text-color); font-weight: 500; }
+  /* A reading that opens its graph: the whole line, and half of the gap above and below it, takes the tap; the lines are
+     taller under a finger. */
+  :is(.line, .big, .pt)[data-entity] { cursor: pointer; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
+  :is(.line, .big)[data-entity] { position: relative; }
+  :is(.line, .big)[data-entity]::after { content: ""; position: absolute; inset: -3px 0; border-radius: inherit; }
+  :is(.line, .big)[data-entity]:active::after, .pt[data-entity]:active { background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
+  :is(.line, .big, .pt, .pw-power)[data-entity]:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
+  .pt[data-entity]:focus-visible { outline-offset: -2px; }
+  @media (hover: hover) {
+    :is(.line, .big)[data-entity]:hover::after, .pt[data-entity]:hover { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+  }
+  @media (pointer: coarse) {
+    .line[data-entity] { min-height: 26px; }
+    .line.parts { line-height: 26px; }
+    .pt[data-entity] { padding-block: 6px; }
+  }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   /* A stove: its phases on a line, the pellets as a bar, its readings as tiles. */
   .phases { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary-text-color); flex-wrap: wrap; }
@@ -447,6 +463,8 @@ export const FULL_STYLE = `
   .pilot-name .pw-power + .pw-energy { margin-inline-start: 6px; }
   .pilot-name .pw-energy .icon { color: var(--secondary-text-color); }
   .pilot-name .pw-power, .pilot-name .pw-power span { flex: none; overflow: visible; }
+  /* A taller tap under a finger, taking no room. */
+  @media (pointer: coarse) { .pilot-name .pw-power { padding-block: 5px; margin-block: -5px; } }
   .pilot-name .pw-energy .es { display: none; }
   @container (max-width: 300px) { .pilot-name .pw-energy .el { display: none; } .pilot-name .pw-energy .es { display: inline; } }
   /* Weekly schedule: one row per day, its time slots in the accent color, today highlighted with a "now" line. */

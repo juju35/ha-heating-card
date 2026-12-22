@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.0 - 2026-12-22
+
+### Features
+- **Tap a reading to see its graph**: the room temperature on the full and mini cards, and on the mini card the scheduled temperature, the energy today (of a single meter), the valve, a stove's power and pellets, a boiler's flow temperature, modulation and fuel open the graph of their entity, as the chips already do. The room temperature opens its sensor when it is the one shown, else the thermostat's history, with its target. A reading of a thermostat or a number opens on its history, not on its controls. A radiator's power and energy open from the keyboard too.
+
 ## 1.24.0 - 2026-12-22
 
 ### Features

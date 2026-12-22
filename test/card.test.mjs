@@ -24,6 +24,40 @@ const click = (c, dataset, tagName = "BUTTON") => c._onClick({ composedPath: () 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
+// The entity and the view a reading of the card opens, found by its text.
+const opens = (h, text) => {
+  const el = [...h.matchAll(/<(?:div|span) class="(?:line|big|pt)"([^>]*)>(.*?)<\/(?:div|span)>/g)].find((x) => x[2].replace(/<[^>]*>/g, "").includes(text));
+  assert.ok(el, `no reading with ${text}`);
+  return [el[1].match(/data-entity="([^"]*)"/)?.[1], el[1].match(/data-view="([^"]*)"/)?.[1]];
+};
+
+test("the room temperature opens its graph, on the full and mini cards, and calls no service", () => {
+  const id = "climate.salon_thermostat";
+  const sensor = "sensor.salon_thermostat_local_temperature";
+  const cur = Number(mockHass().states[id].attributes.current_temperature);
+  const withSensor = (value) => {
+    const h = mockHass();
+    h.states = { ...h.states, [sensor]: { entity_id: sensor, state: String(value), attributes: { device_class: "temperature", unit_of_measurement: "°C" } } };
+    h.entities = { ...h.entities, [sensor]: { ...h.entities[id], entity_id: sensor } };
+    return h;
+  };
+  for (const Card of [hc.HeatingCard, hc.HeatingMiniCard]) {
+    const of = (hass, config = {}) => html(card({ entity: id, ...config }, hass, Card));
+    // The thermostat alone: its history, not its controls.
+    assert.deepEqual(opens(of(mockHass()), String(cur)), [id, "history"]);
+    // Its own sensor when it reads the same, the thermostat when it differs (a calibrated valve).
+    assert.deepEqual(opens(of(withSensor(cur)), String(cur)), [sensor, undefined]);
+    assert.deepEqual(opens(of(withSensor(cur + 2)), String(cur)), [id, "history"]);
+    // A room sensor set by hand is the one shown.
+    assert.deepEqual(opens(of(mockHass(), { temperature: "sensor.salle_de_bain_temperature" }), "21.6"), ["sensor.salle_de_bain_temperature", undefined]);
+    const c = card({ entity: id }, mockHass(), Card);
+    click(c, { entity: id, view: "history" }, "DIV");
+    assert.deepEqual(plain(c.events.at(-1).detail), { entityId: id, view: "history" });
+    assert.equal(c.calls.length, 0);
+  }
+  assert.deepEqual(opens(html(card({ entity: "climate.chambre_vanne" }, mockHass(), hc.HeatingMiniCard)), "Valve"), ["sensor.chambre_vanne_position", undefined]);
+});
+
 test("pilot wire orders are recognized whatever the integration spells them", () => {
   const cases = {
     comfort: "comfort", Confort: "comfort", "comfort_-1": "comfort_1", "comfort-2": "comfort_2", "Confort -1": "comfort_1",
@@ -659,7 +693,10 @@ test("a stove zone shows its phases, power levels, pellets, flue gas, fan and ig
 
 test("a stove's mini card shows its power level and pellets left", () => {
   const h = html(card({ entity: "climate.poele_granules" }, mockHass(), hc.HeatingMiniCard));
-  assert.match(h, /Power 3\/5 · Pellets 35 %/);
+  assert.match(h.replace(/<[^>]*>/g, ""), /Power 3\/5 · Pellets 35 %/);
+  // Each figure opens its own graph; a number entity's history, not its slider.
+  assert.deepEqual(opens(h, "Power 3/5"), ["number.poele_granules_puissance", "history"]);
+  assert.deepEqual(opens(h, "Pellets 35"), ["sensor.poele_granules_pellet_level", undefined]);
 });
 
 test("a stove in alarm or low on pellets raises an alert", () => {
@@ -850,7 +887,7 @@ test("a gas boiler: flow, return, burner modulation and pressure; low pressure i
   const low = html(card({ entity: "climate.chaudiere_gaz" }, mockHass({ "sensor.chaudiere_gaz_pressure": { state: "0.5" } })));
   assert.match(low, /chip warn[^>]*>[\s\S]*Low pressure · 0\.5 bar/);
   // The mini card: its flow and burner on one line.
-  assert.match(html(card({ entity: "climate.chaudiere_gaz" }, mockHass(), hc.HeatingMiniCard)), /Flow 55 °C · Burner 42 %/);
+  assert.match(html(card({ entity: "climate.chaudiere_gaz" }, mockHass(), hc.HeatingMiniCard)).replace(/<[^>]*>/g, ""), /Flow 55 °C · Burner 42 %/);
 });
 
 test("an oil boiler: its tank as a bar and a low fuel alert; the burner off means not heating", () => {
