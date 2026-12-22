@@ -296,6 +296,21 @@ test("Chauffage: the week comes from chauffage.get_week for the sensor's thermos
   c.hass = { ...hass, states: { ...hass.states, "select.chauffage_schedule": { state: "Away", attributes: {} }, [id]: { ...st } } };
   await tick();
   assert.equal(asked.filter((m) => m.domain === "chauffage").length, before + 1);
+  // One failed read keeps the week known; in another active schedule, it is not that one's.
+  const answer = hass.callWS;
+  hass.callWS = async () => {
+    throw new Error("busy");
+  };
+  const states = { ...hass.states, "select.chauffage_schedule": { state: "Away", attributes: {} } };
+  c.hass = { ...hass, states: { ...states, [id]: { ...st, last_updated: "chauffage-2" } } };
+  await tick();
+  assert.equal((html(c).match(/class="slot"/g) || []).length, 14);
+  c.hass = { ...hass, states: { ...states, "select.chauffage_schedule": { state: "Normal", attributes: {} }, [id]: { ...st, last_updated: "chauffage-3" } } };
+  await tick();
+  assert.match(html(c), /could not be read/);
+  hass.callWS = answer;
+  // The same slot all week: no change to come.
+  assert.deepEqual(plain(hc.weekNow(Array.from({ length: 7 }, () => [[0, 1440, null, "away"]]), new Date(2026, 11, 22, 12))), { on: true, next: null });
   // The thermostat paused: the sensor is unavailable.
   c.hass = { ...hass, states: { ...hass.states, [id]: { ...st, state: "unavailable" } } };
   assert.match(html(c), /<b>Disabled<\/b>/);

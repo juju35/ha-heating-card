@@ -239,7 +239,8 @@ export const weekNow = (week, now) => {
       days += 1;
       end = next[1];
     }
-    return { on: true, next: at(days, end) };
+    // Back to the same day without a gap: on all week, no change to come.
+    return { on: true, next: end >= 1440 && days >= 7 ? null : at(days, end) };
   }
   for (let k = 0; k < 8; k++) {
     const s = (week[(today + k) % 7] || []).find(([f]) => k > 0 || f > minutes);

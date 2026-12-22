@@ -608,7 +608,8 @@ export class HeatingCard extends HTMLElement {
       if (kept.loading) kept.waiting.add(this);
       return;
     }
-    const entry = { key, week: kept?.week, loading: true, waiting: new Set([this]) };
+    const plan = this._hass.states["select.chauffage_schedule"]?.state;
+    const entry = { key, plan, week: kept?.week, loading: true, waiting: new Set([this]) };
     SCHEDULES.set(id, entry);
     if (typeof this._hass.callWS !== "function") {
       entry.week = null;
@@ -616,7 +617,8 @@ export class HeatingCard extends HTMLElement {
       return;
     }
     fetchWeek(this._hass, id).then((week) => {
-      entry.week = week;
+      // Chauffage is asked again every few minutes: one failure keeps the week known, in the same active schedule.
+      entry.week = week || (kept?.plan === plan && chauffageThermostat(this._hass, id) ? kept?.week : null) || null;
       entry.loading = false;
       for (const card of entry.waiting) {
         card._weekVersion = (card._weekVersion || 0) + 1;

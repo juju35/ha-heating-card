@@ -701,7 +701,7 @@ zones:
     schedule: switch.schedule_living_room
 ```
 
-[Schedule Creator](https://github.com/arozoire/schedule_creator) keeps a plan sensor per device it schedules (`sensor.schedule_creator_plan_climate_living_room`): the current week is read from its attributes, nothing to fetch, with its enabled schedules in the active profiles. Slots that turn the heating off are left out; the others are shaded by their temperature or their pilot wire order. A slot whose condition is not met reads *Off*.
+[Schedule Creator](https://github.com/arozoire/schedule_creator) keeps a plan sensor per device it schedules (`sensor.schedule_creator_plan_climate_living_room`): the current week is read from its attributes, nothing to fetch, with its enabled schedules in the active profiles. Slots that turn the heating off are left out; the others are shaded by their temperature or their pilot wire order. A slot whose condition is not met reads *Off*. A Pro action `set_hvac_mode` reaches the plan sensor without its mode, so a slot that turns the heating off that way is drawn as heating: choose *Off* in the action's buttons instead.
 
 [ha-chauffage](https://github.com/armellarcier/ha-chauffage) gives the thermostat's week in the active schedule with its `chauffage.get_week` action, asked for through the thermostat's *Planned preset* sensor: at each change of slot or of active schedule, and every five minutes while the card shows it, so a week edited in Chauffage follows shortly. Slots are shaded by their preset (*Comfort* strongest, *Eco* lighter, *Frost protection* lightest).
 
