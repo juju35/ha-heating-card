@@ -1,3 +1,5 @@
+import { pilotMode } from "./presets-pilot-wire.js";
+
 // ── Schedules ──────────────────────────────────────────────────────────────────────────────────────────────────
 // The week of a `schedule` helper: schedule.get_schedule (Home Assistant 2025.1+, every schedule), else the
 // schedule/list of the helpers created in the UI, matched by unique id or name. Kept per entity until its state
@@ -21,6 +23,8 @@ export const weekOf = (data) =>
       )
     : null;
 export async function fetchWeek(hass, id) {
+  const thermostat = chauffageThermostat(hass, id);
+  if (thermostat) return fetchChauffageWeek(hass, thermostat);
   try {
     const r = await hass.callWS({ type: "call_service", domain: "schedule", service: "get_schedule", target: { entity_id: id }, return_response: true });
     const week = weekOf(r?.response?.[id]);
@@ -93,6 +97,17 @@ export const offAction = (act) => {
   return v === "off" || /^(arr[êe]t|stop)$/.test(v);
 };
 
+// A day's slots in order, without overlap: where two meet, the earlier one wins.
+export const withoutOverlaps = (slots) => {
+  const out = [];
+  for (const x of slots.sort((p, q) => p[0] - q[0])) {
+    const end = out.length ? out[out.length - 1][1] : 0;
+    if (x[1] <= end) continue;
+    out.push(x[0] < end ? [end, ...x.slice(1)] : x);
+  }
+  return out;
+};
+
 // The week of a Scheduler switch, as the week of a schedule helper (seven lists of [from, to] in minutes), each slot
 // with what it sets: [from, to, temperature] or [from, to, null, preset or pilot wire order]. A single time lasts until
 // the next one of the day; the last one of the day goes on into the next day the schedule runs, until its first time
@@ -141,16 +156,72 @@ export const schedulerWeek = (hass, st) => {
       }
     });
   }
-  return week.map((slots) => {
-    const out = [];
-    for (const x of slots.sort((p, q) => p[0] - q[0])) {
-      const end = out.length ? out[out.length - 1][1] : 0;
-      if (x[1] <= end) continue;
-      out.push(x[0] < end ? [end, ...x.slice(1)] : x);
-    }
-    return out;
-  });
+  return week.map(withoutOverlaps);
 };
+
+// ── Schedule Creator (arozoire) ──
+// Each device it schedules has a plan sensor, `sensor.schedule_creator_plan_<domain>_<object id>`: its `week` attribute
+// holds the seven days of the current week (Monday first, separated by "/"), each a list of slots separated by "|":
+// `<start>-<end>@<state>[:<number>]#<schedule>`, in minutes of the day (`420-540@heat:20#0`). Its state is `none` when no
+// schedule of an active profile is enabled.
+export const PLAN_PREFIX = "sensor.schedule_creator_plan_";
+export const isPlan = (st) => typeof st?.attributes?.week === "string" && st.attributes.week_start != null;
+export const planWeek = (st) => {
+  const days = st.attributes.week.split("/");
+  return DAYS.map((_, i) =>
+    withoutOverlaps(
+      (days[i] || "")
+        .split("|")
+        .map((token) => {
+          const m = /^(\d+)-(\d+)@([^:#]*)(?::(-?[\d.]+))?/.exec(token);
+          if (!m || /^(off|turn_off)$/.test(m[3]) || pilotMode(m[3]) === "off") return null;
+          const [from, to] = [Number(m[1]), Number(m[2])];
+          // A pilot wire order is the state itself (`Eco`); a thermostat's is its mode, with the temperature as number.
+          return m[4] !== undefined ? [from, to, Number(m[4])] : pilotMode(m[3]) ? [from, to, null, m[3]] : [from, to];
+        })
+        .filter(Boolean),
+    ),
+  );
+};
+
+// The week a schedule carries in its attributes (nothing to fetch), and whether that schedule is enabled; else null.
+export const ownWeek = (hass, st) =>
+  isScheduler(st) ? { week: schedulerWeek(hass, st), enabled: st.state === "on" } : isPlan(st) ? { week: planWeek(st), enabled: !/^(none|unavailable|unknown)$/.test(st.state), held: st.attributes.current_blocked === "on" } : null;
+
+// ── Chauffage (armellarcier's ha-chauffage) ──
+// Each thermostat it schedules has a device of its own, identified by `<entry id>_<climate entity id>`, holding its
+// *Planned preset* sensor: the zone's `schedule`. The week comes from its `chauffage.get_week` action, asked for the
+// thermostat, in the active schedule. The sensor does not change when another day is edited: `chauffageKey` has the week
+// asked again every five minutes, and when another schedule is activated.
+export const chauffageThermostat = (hass, id) => {
+  const e = hass?.entities?.[id];
+  if (e?.platform !== "chauffage" || !id.startsWith("sensor.")) return null;
+  for (const [domain, key] of hass.devices?.[e.device_id]?.identifiers || []) {
+    const m = domain === "chauffage" && /_(climate\.[a-z0-9_]+)$/.exec(String(key));
+    if (m) return m[1];
+  }
+  return null;
+};
+export const chauffageKey = (hass) => `${hass.states["select.chauffage_schedule"]?.state}|${Math.floor(Date.now() / 300000)}`;
+export const chauffageWeek = (data) =>
+  data && DAYS.some((d) => Array.isArray(data[d]))
+    ? DAYS.map((d) =>
+        (data[d] || [])
+          .filter((s) => s.hvac_mode !== "off")
+          .map((s) => {
+            const [from, to] = [toMinutes(s.start), toMinutes(s.end)];
+            return s.preset ? [from, to, null, String(s.preset)] : [from, to];
+          }),
+      )
+    : null;
+export async function fetchChauffageWeek(hass, thermostat) {
+  try {
+    const r = await hass.callWS({ type: "call_service", domain: "chauffage", service: "get_week", service_data: { entity_id: [thermostat] }, return_response: true });
+    return chauffageWeek(r?.response?.[thermostat]);
+  } catch (_err) {
+    return null;
+  }
+}
 
 // Whether a week is on at `now`, and its next change (a Date, within the coming week), else null.
 export const weekNow = (week, now) => {
@@ -168,7 +239,8 @@ export const weekNow = (week, now) => {
       days += 1;
       end = next[1];
     }
-    return { on: true, next: at(days, end) };
+    // Back to the same day without a gap: on all week, no change to come.
+    return { on: true, next: end >= 1440 && days >= 7 ? null : at(days, end) };
   }
   for (let k = 0; k < 8; k++) {
     const s = (week[(today + k) % 7] || []).find(([f]) => k > 0 || f > minutes);

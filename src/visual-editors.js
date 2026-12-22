@@ -102,7 +102,7 @@ export class HeatingCardEditor extends HTMLElement {
         { name: "humidity", selector: { entity: { domain: "sensor", device_class: "humidity" } } },
       ] },
       { type: "grid", name: "", schema: [
-        { name: "schedule", selector: { entity: { filter: [{ domain: "schedule" }, { domain: "switch", integration: "scheduler" }] } } },
+        { name: "schedule", selector: { entity: { filter: [{ domain: "schedule" }, { domain: "switch", integration: "scheduler" }, { domain: "sensor", integration: "schedule_creator" }, { domain: "sensor", integration: "chauffage" }] } } },
         { name: "window", selector: { entity: { domain: "binary_sensor" } } },
       ] },
       { type: "grid", name: "", schema: scheduleFields() },

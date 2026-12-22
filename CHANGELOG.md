@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.23.0 - 2026-12-22
+
+### Features
+- Schedules: a zone's week also comes from **Schedule Creator** (its plan sensor, with the temperature or the pilot wire order of each slot) and from **ha-chauffage** (the thermostat's week in the active schedule, with the preset of each slot). Found by themselves for the automatic zones without a schedule helper nor a Scheduler schedule, or set as the zone's `schedule`, in YAML or in the visual editor (#89).
+
+### Fixes
+- A schedule on all week long reads *On*, no longer *On until* a midnight a week later.
+
 ## 1.22.0 - Unreleased
 
 ### Features
