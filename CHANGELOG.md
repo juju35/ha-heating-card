@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.1 - 2026-12-23
+
+### Fixes
+- Mini card of a boiler: a flow temperature or modulation read from the thermostat's attributes no longer opens another entity (the burner's on / off state) or an unavailable sensor.
+
 ## 1.25.0 - 2026-12-22
 
 ### Features

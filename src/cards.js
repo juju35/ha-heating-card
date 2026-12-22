@@ -1046,6 +1046,9 @@ export class HeatingCard extends HTMLElement {
     const alarm = this._alarm(e.stove_alarm);
     return {
       flow: temp(e.flow_temp, "flow_temperature"),
+      // The sensors these two come from, for their graph: none when an attribute of the climate entity gives them.
+      flowId: fmt(e.flow_temp) ? e.flow_temp : null,
+      modulationId: numOf(st(e.modulation)) != null ? e.modulation : null,
       ret: temp(e.return_temp, "return_temperature"),
       modulation: mod != null ? `${fmtNum(this._locale(), mod, 0)} %` : null,
       burner,
@@ -2566,8 +2569,8 @@ export class HeatingMiniCard extends HeatingCard {
     const bo = m.online ? m.boiler : null;
     if (bo) {
       const parts = [];
-      if (bo.flow) parts.push([`${this._t("flow_temp")} ${bo.flow}`, z.ent.flow_temp]);
-      if (bo.modulation) parts.push([`${this._t("modulation")} ${bo.modulation}`, z.ent.modulation || z.ent.burner]);
+      if (bo.flow) parts.push([`${this._t("flow_temp")} ${bo.flow}`, bo.flowId]);
+      if (bo.modulation) parts.push([`${this._t("modulation")} ${bo.modulation}`, bo.modulationId]);
       if (bo.fuel != null) parts.push([`${this._t("fuel")} ${fmtNum(this._locale(), bo.fuel, 0)} %`, z.ent.fuel]);
       lines.push(this._lineParts("boiler", parts));
     }
