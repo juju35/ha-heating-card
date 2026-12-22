@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.24.0 - 2026-12-22
+
+### Features
+- The illustrated header is redrawn: each device stands in its own room, day and night. A wall thermostat in a hallway, a radiator in a child's bedroom, an electric radiator on its pilot wire, a radiator valve in close-up, a stove in a chalet, a heated floor cut through under a dining table, a towel rail in a bathroom, a pellet, gas or oil boiler.
+- The devices are larger and still live: they glow, burn and give off heat while they heat, show the target, the pellets or the fuel left. The thermometer, the readout, the leaf, the snowflakes and the colour of the ground are kept.
+- On a narrower card, the room fades behind the thermometer and the title keeps its width.
+
 ## 1.23.0 - 2026-12-22
 
 ### Features

@@ -11,6 +11,7 @@ import "./discovery.js";
 import "./schedules.js";
 import "./fires.js";
 import "./illustrations.js";
+import "./rooms.js";
 import "./illustrated-header.js";
 import "./styles.js";
 import "./cards.js";
