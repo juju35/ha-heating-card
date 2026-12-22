@@ -94,7 +94,7 @@ test("today's energy is the recorder's change over the calendar day, asked once 
   assert.equal(last.period, "5minute");
   assert.deepEqual(plain(last.types), ["state"]);
   // The living room's radiator: its power and its energy today, short on a narrow card.
-  assert.match(html(c), /class="pw-power pw-energy" title="Energy today · 3\.1 kWh" data-entity="sensor\.salon_radiateur_energy">.*<span class="el">3\.1 kWh today<\/span><span class="es">3\.1 kWh<\/span>/);
+  assert.match(html(c), /class="pw-power pw-energy" data-entity="sensor\.salon_radiateur_energy" role="button" tabindex="0" title="Energy today · 3\.1 kWh">.*<span class="el">3\.1 kWh today<\/span><span class="es">3\.1 kWh<\/span>/);
   // Drawn again: nothing asked again.
   const n = hass.asked.length;
   c._refresh();

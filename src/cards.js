@@ -27,6 +27,10 @@ const infoIcon = (st) => {
   return "gauge";
 };
 
+// The more-info view a reading asks for: the one of a sensor starts with its graph, the one of a climate or number entity
+// with its controls, so its history is asked for (nothing there to change by mistake).
+const viewOf = (id) => (/^(climate|number|input_number)\./.test(id) ? ' data-view="history"' : "");
+
 const underlyingClimates = (h, id) => {
   const ids = h.states[id]?.attributes?.vtherm_over_climate?.underlying_entities;
   return ids ? listOf(ids).filter((e) => typeof e === "string" && e.startsWith("climate.")) : [];
@@ -702,6 +706,7 @@ export class HeatingCard extends HTMLElement {
       }
       // The room temperature: the sensor set by hand while it reads, else the thermostat's, else the one found.
       m.cur = (z.ownTemp ? num(z.ent.indoor_temp) : null) ?? (a.current_temperature != null ? Number(a.current_temperature) : num(z.ent.indoor_temp));
+      m.curId = this._tempEntity(z, a, num(z.ent.indoor_temp));
       if (m.humidity == null && a.current_humidity != null) m.humidity = Number(a.current_humidity);
       m.valve = num(z.ent.valve);
       // `heating_from: temperature`: a thermostat that never says it heats (an Aqara W600 over Matter reads `idle` with
@@ -793,6 +798,7 @@ export class HeatingCard extends HTMLElement {
       m.on = false;
       m.heating = false;
       m.cur = num(z.ent.indoor_temp);
+      m.curId = z.ent.indoor_temp;
       m.color = IDLE;
       m.status = this._t(m.online ? "st_sensors" : "st_unavailable");
       // A wood stove or a fireplace with no thermostat, drawn as a stove (`illustration: stove`) with its flue sensor:
@@ -821,6 +827,7 @@ export class HeatingCard extends HTMLElement {
       // without a power sensor never says it heats.
       m.heating = m.online && z.pilots.some((id) => this._pilotDraws(z, id));
       m.cur = num(z.ent.indoor_temp);
+      m.curId = z.ent.indoor_temp;
       m.color = m.heating && !m.on ? HEAT : m.online && mode ? PILOT_COLORS[mode] : IDLE;
       m.status = !m.online ? this._t("st_unavailable") : mode ? this._t(`p_${mode}`) : this._fmtState(first);
       if (m.heating) m.status = `${this._t("st_heating")} · ${m.status}`;
@@ -902,6 +909,16 @@ export class HeatingCard extends HTMLElement {
     if (!m.online) m.chips.push(this._chip("offline", this._t("offline"), "", this._mainEntity(z)));
     m.alert = m.chips.some((x) => x.includes("chip warn"));
     return m;
+  }
+
+  // The entity whose graph the room temperature opens: its sensor when it is the one shown (set by hand, or the
+  // thermostat's own reading the same: a valve's local sensor may differ, and a device of several thermostats has one
+  // sensor for all), else the thermostat.
+  _tempEntity(z, a, sensor) {
+    if (sensor == null) return z.id;
+    if (z.ownTemp || a.current_temperature == null) return z.ent.indoor_temp;
+    const alone = !deviceEntities(this._hass, deviceOf(this._hass, z.id)).some((e) => e.entity_id !== z.id && e.entity_id.startsWith("climate."));
+    return alone && Math.abs(sensor - Number(a.current_temperature)) < 0.1 ? z.ent.indoor_temp : z.id;
   }
 
   // The room sensors of a zone (temperature, humidity).
@@ -1274,8 +1291,14 @@ export class HeatingCard extends HTMLElement {
     return name.charAt(0).toUpperCase() + name.slice(1);
   }
 
+  // The attributes that make a reading a button opening the graph of its entity ("" without one).
+  _more(entity, title) {
+    return entity && this._st(entity) ? ` data-entity="${esc(entity)}"${viewOf(entity)} role="button" tabindex="0" title="${esc(title ?? this._label(entity))}"` : "";
+  }
+
   _chip(icon, text, cls, entity, title = text) {
-    const more = entity ? ` data-entity="${esc(entity)}" role="button" tabindex="0"` : "";
+    // An alert opens its entity as it is, a reading its graph.
+    const more = entity ? ` data-entity="${esc(entity)}"${cls ? "" : viewOf(entity)} role="button" tabindex="0"` : "";
     return `<span class="chip${cls ? ` ${cls}` : ""}"${more} title="${esc(title)}">${svgIcon(icon)}<span>${esc(text)}</span></span>`;
   }
 
@@ -1467,11 +1490,18 @@ export class HeatingCard extends HTMLElement {
     const target = this._showTarget(m) ? `<span class="arrow">→ ${esc(this._targetText(m))}</span>` : "";
     if (!cur) return `<div class="big"><span class="state-big">${esc(m.status)}</span></div>${m.presetText ? this._line(presetIcon(m.preset || (m.manual ? "manual" : "")), m.presetText) : ""}`;
     const line = m.presetText ? this._line(presetIcon(m.preset || (m.manual ? "manual" : "")), m.presetText) : m.pilot ? this._line(PILOT_ICONS[m.pilot], m.status) : "";
-    return `<div class="big">${cur}${target}</div>${line}`;
+    return `<div class="big"${this._more(m.curId)}>${cur}${target}</div>${line}`;
   }
 
-  _line(icon, text) {
-    return `<div class="line">${svgIcon(icon)}<span>${esc(text)}</span></div>`;
+  // A line of text; with an `entity`, a click (or Enter / Space) opens its graph.
+  _line(icon, text, entity) {
+    return `<div class="line"${this._more(entity)}>${svgIcon(icon)}<span>${esc(text)}</span></div>`;
+  }
+
+  // A line of several readings, [text, entity] each, every one opening its own graph.
+  _lineParts(icon, parts) {
+    if (parts.length < 2) return parts.length ? this._line(icon, ...parts[0]) : "";
+    return `<div class="line parts">${svgIcon(icon)}<span>${parts.map(([text, entity]) => `<span class="pt"${this._more(entity)}>${esc(text)}</span>`).join(" · ")}</span></div>`;
   }
 
   _showTarget(m) {
@@ -1692,10 +1722,10 @@ export class HeatingCard extends HTMLElement {
               ? `<div class="muted">${esc(this._t("st_unavailable"))}</div>`
               : this._segments("pilot", opts, mode, (o) => this._t(`p_${o}`), (o) => PILOT_ICONS[o], ` data-entity="${esc(id)}" data-zone="${z.index}"`, (o) => PILOT_COLORS[o]);
             const watts = this._pilotPower(z, id);
-            const draw = watts ? `<span class="pw-power${this._pilotHeats(z, id, mode) && mode && mode !== "off" ? " on" : ""}" data-entity="${esc(z.pilot_power[id])}">${svgIcon("flash")}${esc(watts)}</span>` : "";
+            const draw = watts ? `<span class="pw-power${this._pilotHeats(z, id, mode) && mode && mode !== "off" ? " on" : ""}"${this._more(z.pilot_power[id])}>${svgIcon("flash")}${esc(watts)}</span>` : "";
             // Its energy today, beside its power: "1.2 kWh today", "1.2 kWh" alone on a narrow card.
             const kwh = this._energyToday(z.pilot_energy?.[id]);
-            const nrg = kwh != null ? `<span class="pw-power pw-energy" title="${esc(`${this._t("ov_energy")} · ${this._kwh(kwh)}`)}" data-entity="${esc(z.pilot_energy[id])}">${svgIcon("energy")}<span class="el">${esc(this._t("energy_today_v", { v: this._kwh(kwh) }))}</span><span class="es">${esc(this._kwh(kwh))}</span></span>` : "";
+            const nrg = kwh != null ? `<span class="pw-power pw-energy"${this._more(z.pilot_energy[id], `${this._t("ov_energy")} · ${this._kwh(kwh)}`)}>${svgIcon("energy")}<span class="el">${esc(this._t("energy_today_v", { v: this._kwh(kwh) }))}</span><span class="es">${esc(this._kwh(kwh))}</span></span>` : "";
             return `<div class="pilot"><div class="pilot-name" style="--pc:${mode ? PILOT_COLORS[mode] : IDLE}">${svgIcon(mode ? PILOT_ICONS[mode] : "radiator")}<span>${esc(name)}</span>${draw}${nrg}</div>${segs || `<div class="muted">${esc(mode ? this._t(`p_${mode}`) : this._fmtState(id))}</div>`}</div>`;
           })
           .join("");
@@ -1724,8 +1754,8 @@ export class HeatingCard extends HTMLElement {
         const cur = String(+Number(p.value).toFixed(2));
         power = opts
           ? this._levels(z, "stove_power", this._t("stove_power"), p.id, opts, cur)
-          : `<div class="line">${svgIcon("flash")}<span>${esc(`${this._t("stove_power")} ${fmtNum(this._locale(), p.value)}`)}</span></div>`;
-      } else if (p?.value != null) power = `<div class="line">${svgIcon("flash")}<span>${esc(`${this._t("stove_power")} ${fmtNum(this._locale(), p.value)}`)}</span></div>`;
+          : this._line("flash", `${this._t("stove_power")} ${fmtNum(this._locale(), p.value)}`, p.id);
+      } else if (p?.value != null) power = this._line("flash", `${this._t("stove_power")} ${fmtNum(this._locale(), p.value)}`);
       const fanSel = sv.fans.map((f) => this._levels(z, "stove_fan", sv.fans.length > 1 && f.name ? `${this._t("stove_fan")} · ${f.name}` : this._t("stove_fan"), f.id, f.options, f.value)).join("");
       const pel = this._bar("pellets", z.ent.pellets, "pellets", this._t("pellets"), sv.pellets, sv.pelletsLow);
       const tiles = [
@@ -2235,7 +2265,7 @@ export class HeatingCard extends HTMLElement {
         if (el.tagName === "BUTTON") this._step(z, Number(d.value), d.action === "temp" ? null : d.action.slice(5));
         return;
       default:
-        if (d.entity) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: d.entity }, bubbles: true, composed: true }));
+        if (d.entity) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: d.entity, ...(d.view ? { view: d.view } : {}) }, bubbles: true, composed: true }));
     }
   }
 
@@ -2509,35 +2539,37 @@ export class HeatingMiniCard extends HeatingCard {
     const lines = [];
     if (m.cur != null) {
       const target = this._showTarget(m) ? ` → ${this._targetText(m)}` : "";
-      lines.push(`<div class="line">${svgIcon("thermometer")}<span><b>${esc(this._temp(m.cur))}</b>${esc(target)}</span></div>`);
+      lines.push(`<div class="line"${this._more(m.curId)}>${svgIcon("thermometer")}<span><b>${esc(this._temp(m.cur))}</b>${esc(target)}</span></div>`);
     } else lines.push(`<div class="line">${svgIcon(m.pilot ? PILOT_ICONS[m.pilot] : "radiator")}<span><b>${esc(m.status)}</b></span></div>`);
     if (m.targetNotice) lines.push(this._line("target", m.targetNotice));
-    if (m.scheduledText) lines.push(this._line("calendar", m.scheduledText));
+    if (m.scheduledText) lines.push(this._line("calendar", m.scheduledText, z.scheduled_temperature));
     if (m.preheatingText) lines.push(this._line("radiator", m.preheatingText));
     if (m.overrideText) lines.push(this._line("timer", m.overrideText));
     if (m.presetText) lines.push(this._line(presetIcon(m.preset || (m.manual ? "manual" : "")), m.presetText));
     // The pilot wire radiators' energy today, and its cost with `price`.
     const kwh = c.show_sensors ? this._zoneEnergy(z) : null;
-    if (kwh != null) lines.push(this._line("energy", `${this._t("energy_today")} ${this._energyText(kwh)}`));
-    if (c.show_sensors && m.valve != null) lines.push(this._line("valve", `${this._t("valve")} ${fmtNum(this._locale(), m.valve, 0)} %`));
+    // One meter: its graph; the sum of several has none.
+    const meters = [...new Set(z.pilots.map((p) => z.pilot_energy?.[p]).filter(Boolean))];
+    if (kwh != null) lines.push(this._line("energy", `${this._t("energy_today")} ${this._energyText(kwh)}`, meters.length === 1 ? meters[0] : null));
+    if (c.show_sensors && m.valve != null) lines.push(this._line("valve", `${this._t("valve")} ${fmtNum(this._locale(), m.valve, 0)} %`, z.ent.valve));
     // A stove: its power level and the pellets left on one line (its phase is the pill, a low stock an alert chip).
     const sv = m.online ? m.stove : null;
     if (sv) {
       const loc = this._locale();
       const parts = [];
-      if (sv.power?.value != null) parts.push(`${this._t("stove_power")} ${fmtNum(loc, sv.power.value)}${sv.power.max ? `/${fmtNum(loc, sv.power.max)}` : ""}`);
-      if (sv.pellets != null) parts.push(`${this._t("pellets")} ${fmtNum(loc, sv.pellets, 0)} %`);
-      else if (sv.pelletsText) parts.push(`${this._t("pellets")} ${sv.pelletsText}`);
-      if (parts.length) lines.push(this._line("pellets", parts.join(" · ")));
+      if (sv.power?.value != null) parts.push([`${this._t("stove_power")} ${fmtNum(loc, sv.power.value)}${sv.power.max ? `/${fmtNum(loc, sv.power.max)}` : ""}`, sv.power.id]);
+      if (sv.pellets != null) parts.push([`${this._t("pellets")} ${fmtNum(loc, sv.pellets, 0)} %`, z.ent.pellets]);
+      else if (sv.pelletsText) parts.push([`${this._t("pellets")} ${sv.pelletsText}`, z.ent.pellets]);
+      lines.push(this._lineParts("pellets", parts));
     }
     // A boiler: its flow temperature and burner, or the fuel left in its tank (a low pressure or stock is a chip).
     const bo = m.online ? m.boiler : null;
     if (bo) {
       const parts = [];
-      if (bo.flow) parts.push(`${this._t("flow_temp")} ${bo.flow}`);
-      if (bo.modulation) parts.push(`${this._t("modulation")} ${bo.modulation}`);
-      if (bo.fuel != null) parts.push(`${this._t("fuel")} ${fmtNum(this._locale(), bo.fuel, 0)} %`);
-      if (parts.length) lines.push(this._line("boiler", parts.join(" · ")));
+      if (bo.flow) parts.push([`${this._t("flow_temp")} ${bo.flow}`, z.ent.flow_temp]);
+      if (bo.modulation) parts.push([`${this._t("modulation")} ${bo.modulation}`, z.ent.modulation || z.ent.burner]);
+      if (bo.fuel != null) parts.push([`${this._t("fuel")} ${fmtNum(this._locale(), bo.fuel, 0)} %`, z.ent.fuel]);
+      lines.push(this._lineParts("boiler", parts));
     }
     // A zone of room sensors only keeps its sensor chips (humidity…): they are all it has to show (#60).
     const chips = m.chips.filter((x) => x.includes("chip warn") || ((!m.online || m.sensorsOnly) && !x.includes("chip notice")));
