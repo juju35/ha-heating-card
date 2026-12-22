@@ -888,6 +888,16 @@ test("a gas boiler: flow, return, burner modulation and pressure; low pressure i
   assert.match(low, /chip warn[^>]*>[\s\S]*Low pressure · 0\.5 bar/);
   // The mini card: its flow and burner on one line.
   assert.match(html(card({ entity: "climate.chaudiere_gaz" }, mockHass(), hc.HeatingMiniCard)).replace(/<[^>]*>/g, ""), /Flow 55 °C · Burner 42 %/);
+  // Each figure opens the sensor it comes from; one read from the climate entity's attributes opens nothing.
+  const mini = (over) => html(card({ entity: "climate.chaudiere_gaz" }, mockHass(over), hc.HeatingMiniCard));
+  assert.deepEqual(opens(mini({}), "Burner 42"), ["sensor.chaudiere_gaz_modulation", undefined]);
+  const attrs = mini({
+    "climate.chaudiere_gaz": { relative_modulation_level: 37, flow_temperature: 51 },
+    "sensor.chaudiere_gaz_modulation": { state: "unavailable" },
+    "sensor.chaudiere_gaz_flow_temperature": { state: "unavailable" },
+  });
+  assert.deepEqual(opens(attrs, "Burner 37"), [undefined, undefined]);
+  assert.deepEqual(opens(attrs, "Flow 51"), [undefined, undefined]);
 });
 
 test("an oil boiler: its tank as a bar and a low fuel alert; the burner off means not heating", () => {
