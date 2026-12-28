@@ -29,8 +29,9 @@ export const flake = (x, y, i) =>
 // The scene, 230 × 80 drawn 1:1 in two layers: the room, which fades in after the title, and in front, always whole, the
 // thermometer with its readout (`cur` / `tgt`) and the device. `room`: a key of ROOMS, `m`: the zone's model, null for a
 // zone without a device (its room and thermometer alone); `dev`: the classes and the attributes of the device's group.
+// `behind`: another room behind the device (see room-scene.js), in place of its own decor.
 // Returns the markup and the style variables of its layout (see BANNER_STYLE).
-export const bannerScene = ({ theme, night, room, m, dev, cur, tgt, level, active }) => {
+export const bannerScene = ({ theme, night, room, behind = "", m, dev, cur, tgt, level, active }) => {
   const k = (day, dark) => (night ? dark : day);
   const r = ROOMS[room];
   const [tx, ty] = r.therm;
@@ -47,7 +48,7 @@ export const bannerScene = ({ theme, night, room, m, dev, cur, tgt, level, activ
   const readout = cur || tgt ? `<text class="bcur" x="${tx + 13}" y="${ty + 17}">${esc(cur)}</text>${tgt ? `<text class="btgt" x="${tx + 14}" y="${ty + 28}">${esc(tgt)}</text>` : ""}` : "";
   const box = 'viewBox="200 0 230 80" preserveAspectRatio="xMaxYMax slice"';
   const svg =
-    `<svg class="bscene" ${box} aria-hidden="true" focusable="false">${r.decor(k, night, theme)}</svg>` +
+    behind + `<svg class="bscene" ${box} aria-hidden="true" focusable="false">${behind ? "" : r.decor(k, night, theme)}</svg>` +
     `<svg class="bfront" ${box} aria-hidden="true" focusable="false">${halo}${m ? `<g ${dev}>${r.device(k, m)}</g>` : ""}${effect}` +
     `<g class="bthermo"><rect class="btube" x="${tx}" y="${ty}" width="9" height="40" rx="4.5"/>` +
     `<rect class="bmerc${theme === "heat" && active ? " rise" : ""}" x="${tx + 2.8}" y="${(ty + 4 + 30 * (1 - lvl)).toFixed(1)}" width="3.4" height="${(30 * lvl + 2).toFixed(1)}" rx="1.7"/>` +

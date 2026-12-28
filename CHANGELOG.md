@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.26.0 - 2026-12-28
+
+### Features
+- **`room_type`**: choose the room behind the device of the illustrated header, in YAML or in the visual editor: `none` for a plain wall, or one of 26 rooms (living room, bedroom, kitchen, bathroom…) with its walls, its floor and its furniture. Without it, nothing changes.
+
+
 ## 1.25.2 - 2026-12-27
 
 ### Fixes

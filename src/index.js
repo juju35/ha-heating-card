@@ -12,6 +12,8 @@ import "./schedules.js";
 import "./fires.js";
 import "./illustrations.js";
 import "./rooms.js";
+import "./room-furniture.js";
+import "./room-scene.js";
 import "./illustrated-header.js";
 import "./styles.js";
 import "./cards.js";

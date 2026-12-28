@@ -44,6 +44,8 @@ export const shots = [
   // The overview of the zones, and one zone as a mini card.
   ...twins("mini-card", { type: "heating-mini-card", width: 380, config: {} }),
   ...twins("mini-card-thermostat", { type: "heating-mini-card", width: 380, config: { entity: "climate.salon_thermostat" } }),
+  // Another room behind the device
+  ...twins("mini-card-room", { type: "heating-mini-card", width: 380, config: { entity: "climate.chambre_vanne", room_type: "bedroom" } }),
   // The bathroom's towel radiator with its energy today and its cost.
   ...twins("mini-card-energy", { type: "heating-mini-card", width: 380, config: { ...BATHROOM, price: 0.2516 } }),
   ...twins("mini-card-zoom", { type: "heating-mini-card", width: 460, config: { collapsed: ["pilot_wire", "schedule"] }, clicks: ['[data-action="zone"][data-zone="1"]'] }),
