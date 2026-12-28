@@ -287,6 +287,7 @@ language: en
 | `expanded` | All | — | YAML only. Sections unfolded at first even when folded by default: `[season]` opens the fires' *This season* |
 | `illustration` | All | `true` | `false` keeps the classic header (round icon, title and status pill) instead of the illustrated one, the device then drawn next to the temperatures. Any other value is the zone's illustration (see [Zone options](#zone-options)) |
 | `illustration_theme` | All | `auto` | Colors of the illustrated header: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
+| `room_type` | All | — | The room behind the device of the illustrated header. Not set: the usual one, by device. A heated floor keeps its own. `none`: a plain wall; or a room, with its walls, its floor and its furniture: `living`, `kitchen`, `dining`, `bedroom`, `kids`, `nursery`, `teen`, `guest`, `bathroom`, `toilets`, `hallway`, `entry`, `office`, `laundry`, `garage`, `workshop`, `cellar`, `attic`, `cinema`, `gym`, `games`, `loggia`, `veranda`, `terrace`, `garden`, `pool` |
 | `zoom` | Mini, Overview | `true` | Detail button at the top right that unfolds the full card (a click elsewhere folds it back). The full card's options (`show_controls`, `show_sensors`, `show_pilot_wire`, `show_schedule`, `collapsed`…) set the unfolded view, and can be set on the mini card and the overview too, in YAML or in their visual editor |
 | `language` | All | Auto | Force language: `en`, `fr`, `de`, `es`, `sr`, `sr-Latn`, `it`, `nl`, `pt`, `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from HA settings; `pt-BR` gets European Portuguese) |
 
@@ -566,6 +567,7 @@ The overview of the zones (state, preset, alert, room temperature and target), a
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/mini-card.png" alt="mini card" width="380"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/mini-card-dark.png" alt="mini card, dark theme" width="380"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/mini-card-thermostat.png" alt="mini card on one thermostat" width="380"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/mini-card-thermostat-dark.png" alt="mini card on one thermostat, dark theme" width="380"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/mini-card-room.png" alt="a radiator in a bedroom, room_type: bedroom" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/mini-card-room-dark.png" alt="a radiator in a bedroom, room_type: bedroom, dark" width="400"> |
 
 A click on a row unfolds the full card on that zone (here the bedroom).
 

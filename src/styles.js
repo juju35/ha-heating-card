@@ -1,6 +1,7 @@
 // ── Styles ─────────────────────────────────────────────────────────────────────────────────────────────────────
 // The look of ha-climate-air-card (header badge, pill, segments, steppers, chips), on --hc-color.
 import { IDLE } from "./colors.js";
+import { ROOM_STYLE } from "./room-scene.js";
 
 export const ART_STYLE = `
   .picture { position: relative; flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 76px; height: 88px; }
@@ -294,12 +295,13 @@ export const textWidth = (el) => {
   return Math.max(el.scrollWidth, textCtx.measureText(el.textContent.trim()).width + pad);
 };
 
-export const BANNER_STYLE = `
+export const BANNER_STYLE = `${ROOM_STYLE}
   .banner { position: relative; overflow: hidden; flex: none; height: 90px; margin: -12px -12px 0; color: #0d2a45; container: hc-banner / inline-size;
             --skirt: #fff; --stripe: rgba(255,255,255,.28); background: linear-gradient(var(--w1), var(--w2)); }
   .banner.night { color: #fff; --skirt: #3f4656; --stripe: rgba(255,255,255,.025); }
   /* The wall of each room: striped paper over a skirting board, bare or bricks (drawn in the picture), planks, and the
      floor cut through (tiles, screed, insulation) with a heated floor. */
+  .in-room { --w1: #f6ecdf; --w2: #f6ecdf; } .night.in-room { --w1: #2a2521; --w2: #2a2521; }
   .w-dial { --w1: #eef6ec; --w2: #d3e6d2; } .night.w-dial { --w1: #26352b; --w2: #33463a; }
   .w-radiator { --w1: #eaf4fb; --w2: #cfe3f2; } .night.w-radiator { --w1: #24344a; --w2: #30445e; }
   .w-heater { --w1: #e8f2fa; --w2: #c9deee; } .night.w-heater { --w1: #1f2c3d; --w2: #2c3d54; }

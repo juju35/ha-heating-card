@@ -6,6 +6,7 @@ import { ZONE_KEYS, normZone, zonesOf } from "./discovery.js";
 import { ILLUSTRATIONS } from "./illustrations.js";
 import { DEFAULT_COLLAPSED } from "./cards.js";
 import { OV_DEFAULT_ACTIONS, OV_DETAILS, OV_ORDERS, OV_SORTS } from "./overview-card.js";
+import { ROOM_TYPES } from "./room-scene.js";
 
 const scheduleFields = () => [
   { name: "override_until", selector: { entity: { domain: "sensor", device_class: "timestamp" } } },
@@ -44,18 +45,22 @@ export const bannerFields = (tr) => ({
   schema: [
     { name: "banner", selector: { boolean: {} } },
     { name: "illustration_theme", selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: tr(`theme_${v}`) })) } } },
+    { name: "room_type", selector: { select: { mode: "dropdown", options: ["default", ...ROOM_TYPES].map((v) => ({ value: v, label: tr(`room_${v}`) })) } } },
   ],
 });
 // The price of a kWh (`price`), for the cost of the pilot wire radiators' energy today: a number field, or a text field
 // for a price typed in YAML with a decimal comma ("0,2516").
 export const priceField = (config) => ({ name: "price", selector: typeof config?.price === "string" ? { text: {} } : { number: { min: 0, step: "any", mode: "box" } } });
-export const bannerData = (config) => ({ banner: config.illustration !== false, illustration_theme: config.illustration_theme || "auto" });
+export const bannerData = (config) => ({ banner: config.illustration !== false, illustration_theme: config.illustration_theme || "auto", room_type: config.room_type || "default" });
 // Writes the form's banner fields into `out` as YAML options (defaults left out) and takes them out of `value`.
 export const bannerChanged = (value, out) => {
   delete out.illustration;
   delete out.illustration_theme;
+  delete out.room_type;
   if (value.banner === false) out.illustration = false;
   if (value.illustration_theme && value.illustration_theme !== "auto") out.illustration_theme = value.illustration_theme;
+  if (value.room_type && value.room_type !== "default") out.room_type = value.room_type;
+  delete value.room_type;
   delete value.banner;
   delete value.illustration_theme;
 };

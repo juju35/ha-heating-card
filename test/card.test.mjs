@@ -1695,3 +1695,11 @@ test("full and mini cards compare compatible targets and show preheating once (#
     assert.deepEqual(c.calls, []);
   }
 });
+
+test("room_type: another room behind the device, but for a heated floor", () => {
+  const banner = (config) => html(card({ entity: "climate.salon_thermostat", ...config }));
+  assert.doesNotMatch(banner({}), /<svg class="room-backdrop"/);
+  assert.match(banner({ room_type: "kitchen" }), /class="banner in-room t-[\s\S]*<svg class="room-furniture"/);
+  assert.doesNotMatch(banner({ room_type: "none" }), /<svg class="room-furniture"/);
+  assert.match(banner({ entity: "climate.plancher_sejour", room_type: "kitchen" }), /class="banner w-floor/);
+});

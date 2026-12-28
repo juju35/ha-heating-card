@@ -12,6 +12,7 @@ import { BANNER_LEVELS, BRAND_LOGOS, bannerScene, bannerTheme, fitScene } from "
 import { BANNER_STYLE, BASE_STYLE, FULL_STYLE, MINI_STYLE, textWidth } from "./styles.js";
 import { listOf } from "./overview-card.js";
 import { STRINGS } from "./i18n/strings.js";
+import { fitRoom, roomBackdrop, roomTypeOf } from "./room-scene.js";
 
 // A heat demand on (`heating_entity`): a binary sensor or a switch on, a sensor reading heating / true / 1.
 const DEMAND_ON = ["on", "heating", "heat", "true", "1", "yes", "open"];
@@ -332,6 +333,7 @@ export class HeatingCard extends HTMLElement {
     // Moved to the right over the room (a narrow card), the thermometer clears it too.
     const moved = this.shadowRoot?.querySelector?.(".bthermo");
     const over = moved?.getBoundingClientRect && !["none", "matrix(1, 0, 0, 1, 0, 0)"].includes(getComputedStyle(moved).transform);
+    fitRoom(this.shadowRoot);
     fitScene(this.shadowRoot, `.htext :is(.name, .sub, .bst)${over ? ", .bfront :is(.bcur, .btgt)" : ""}`, 0.9);
   }
 
@@ -1396,12 +1398,15 @@ export class HeatingCard extends HTMLElement {
     const cur = m.cur != null ? `${fmtNum(loc, m.cur)}°` : "";
     const tgt = this._showTarget(m) ? `→ ${m.range ? `${fmtNum(loc, m.range.low)}–${fmtNum(loc, m.range.high)}` : fmtNum(loc, m.target)}°` : "";
     const level = m.cur != null ? m.cur / 30 : BANNER_LEVELS[theme];
-    const scene = bannerScene({ theme, night, room, m: drawn ? m : null, dev, cur, tgt, level, active: m.heating || (m.pilot?.startsWith("comfort") && m.on) });
+    // Another room behind the device, but for a heated floor: its tiles are the room.
+    const asked = room === "floor" ? null : roomTypeOf(this._config);
+    const behind = asked ? roomBackdrop(asked, night, [398, 42, 54, 46]) : "";
+    const scene = bannerScene({ behind, theme, night, room, m: drawn ? m : null, dev, cur, tgt, level, active: m.heating || (m.pilot?.startsWith("comfort") && m.on) });
     const color = this._iconColor(summary.models || [m], m);
     const icon = z.icon && this._zonesNow?.length === 1 ? `<ha-icon icon="${esc(z.icon)}"></ha-icon>` : svgIcon((summary.models || [m]).every((x) => x.sensorsOnly && !x.fireplace) ? "thermometer" : m.online && m.on ? "fire" : "radiator_off");
     const vars = `${scene.vars};--hc-zw:${zoom ? 36 : 8}px`;
     return (
-      `<div class="banner${night ? " night" : ""} w-${room} t-${theme}${zoom ? " zoomed" : ""}" style="${vars}">${scene.svg}<div class="bground g-${theme}"></div>` +
+      `<div class="banner${night ? " night" : ""} ${asked ? "in-room" : `w-${room}`} t-${theme}${zoom ? " zoomed" : ""}" style="${vars}">${scene.svg}<div class="bground${asked ? "" : ` g-${theme}`}"></div>` +
       `<div class="htext"><div class="badge${summary.heating ? " heating" : ""}" style="--hc-color:${color}" title="${esc(summary.status)}">${icon}${this._brand(z)}</div>` +
       `<div class="titles"><div class="trow"><div class="name">${esc(title)}</div>` +
       `<span class="st bst${summary.heating ? " heating" : ""}" style="--hc-color:${color}" title="${esc(summary.status)}" role="status"><span class="dot"></span><span class="stt">${esc(summary.status)}</span></span></div>` +
