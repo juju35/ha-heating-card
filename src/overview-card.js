@@ -37,6 +37,8 @@ export const OV_MANY = 4;
 export const ovEntry = (e) => (typeof e === "string" ? { entity: e } : e && typeof e === "object" && e.entity ? e : null);
 // The tiles keep their places this long after they moved or the card was touched: never under a finger about to tap again.
 export const OV_STEADY_MS = 60000;
+// Less for a new alert, which takes its place as soon as the card is left alone.
+export const OV_URGENT_MS = 10000;
 export const listOf = (v) => [].concat(v ?? []).filter((x) => x != null && x !== "");
 
 export class HeatingOverviewCard extends HeatingMiniCard {
@@ -88,6 +90,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     this._opened = null;
     this._ordering = false;
     this._places = null;
+    clearTimeout(this._urgentTimer);
   }
 
   setConfig(config) {
@@ -429,7 +432,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     if (sort === "name") sorted.sort((a, b) => a.m.z.name.localeCompare(b.m.z.name, this._locale()));
     else if (sort === "temperature") sorted.sort((a, b) => (a.m.cur ?? Number.POSITIVE_INFINITY) - (b.m.cur ?? Number.POSITIVE_INFINITY));
     else if (sort === "state") sorted.sort((a, b) => OV_RANK(a.m, a.m.alerts.length) - OV_RANK(b.m, b.m.alerts.length));
-    const { order, big } = this._steady(sorted);
+    const { order, big } = this._steady(sorted, sort === "state");
     const floors = h.floors || {};
     const floorOf = (m) => {
       const f = h.areas?.[m.z.area]?.floor_id;
@@ -461,18 +464,23 @@ export class HeatingOverviewCard extends HeatingMiniCard {
 
   // The zones in the order they had, and the one on a row of its own, for a while after a move or a touch, and as long as
   // one is unfolded. Then, or when a zone comes or goes, the ones worked out from their states.
-  _steady(sorted) {
+  _steady(sorted, byState) {
     const now = Date.now();
     const by = new Map(sorted.map((x) => [this._keyOf(x.m.z), x]));
     const keys = [...by.keys()];
     const old = this._places;
-    if (old && old.keys.length === keys.length && old.keys.every((k) => by.has(k)) && (this._opened || now - this._settled < OV_STEADY_MS)) {
+    clearTimeout(this._urgentTimer);
+    const urgent = byState ? keys.filter((k) => by.get(k).m.alerts.length) : [];
+    const news = !!old && urgent.some((k) => !old.urgent.includes(k));
+    const left = this._settled + (news ? OV_URGENT_MS : OV_STEADY_MS) - now;
+    if (old && old.keys.length === keys.length && old.keys.every((k) => by.has(k)) && (this._opened || left > 0)) {
+      if (news && !this._opened && this.isConnected) this._urgentTimer = setTimeout(() => this._refresh(), left);
       return { order: by.size === sorted.length ? old.keys.map((k) => by.get(k)) : sorted, big: old.big };
     }
     const hot = sorted.find((x) => x.m.heating);
     const big = hot ? this._keyOf(hot.m.z) : null;
     if (old && (keys.join() !== old.keys.join() || big !== old.big)) this._settled = now;
-    this._places = { keys, big };
+    this._places = { keys, big, urgent };
     return { order: sorted, big };
   }
 

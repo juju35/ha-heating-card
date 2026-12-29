@@ -135,3 +135,20 @@ live("a state that changes in something the card does not show writes nothing", 
   });
   assert.equal(changes, 0);
 });
+
+live("a new alert takes its place ten seconds after the card was touched, by itself", "heating-overview-card", { sort: "state", group_by: "none" }, async (page) => {
+  const places = await page.evaluate(async () => {
+    const { el } = window;
+    const names = () => [...el.shadowRoot.querySelectorAll(".tname")].map((n) => n.textContent);
+    const last = names().at(-1);
+    const id = el._zonesNow.find((z) => z.name === last).id;
+    el._settled = Date.now() - 9700;
+    const hass = el._hass;
+    el.hass = { ...hass, states: { ...hass.states, [id]: { ...hass.states[id], state: "unavailable" } } };
+    const held = names().at(-1) === last;
+    await new Promise((r) => setTimeout(r, 600));
+    return { held, after: names().indexOf(last), alerts: el.shadowRoot.querySelectorAll(".tile.alert").length };
+  });
+  assert.equal(places.held, true);
+  assert.ok(places.after < places.alerts, JSON.stringify(places));
+});

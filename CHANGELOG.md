@@ -9,7 +9,7 @@
 
 ### Maintenance
 - `zoom` no longer applies to the overview: its zones unfold in place.
-- The page never jumps: a card unfolds under the row of its tile, and the tiles keep their places for a minute after they moved or the card was touched.
+- The page never jumps: a card unfolds under the row of its tile, and the tiles keep their places for a minute after they moved or the card was touched (ten seconds for a new alert).
 - The cards no longer measure nor write themselves again when a state changes in something they do not show.
 
 ## 1.26.0 - 2026-12-28
