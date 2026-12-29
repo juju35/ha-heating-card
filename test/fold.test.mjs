@@ -42,14 +42,14 @@ for (const illustration of [false, true]) {
     }));
     await page.addScriptTag({ content: readFileSync(dist, "utf8") });
     const now = () => page.evaluate(() => [el.hasAttribute("folded"), el.shadowRoot.querySelector(".ovfold")?.getAttribute("aria-expanded") ?? null, !!el.shadowRoot.querySelector(".tile")?.getBoundingClientRect().height]);
-    const show = (fold, hass) => page.evaluate(([config, h]) => {
+    const show = (fold, hass, entities = ["climate.a", "climate.b"]) => page.evaluate(([config, h]) => {
       window.el = document.createElement("heating-overview-card");
       Object.assign(h, { callService: async () => {}, callWS: async () => ({}), callApi: async () => [] });
       window.hass = h;
       el.setConfig(config);
       document.querySelector("#root").replaceChildren(el);
       el.hass = h;
-    }, [{ type: "custom:heating-overview-card", entities: ["climate.a", "climate.b"], illustration, ...(fold === undefined ? {} : { fold }) }, hass]);
+    }, [{ type: "custom:heating-overview-card", entities, illustration, ...(fold === undefined ? {} : { fold }) }, hass]);
     await show("auto", home(true));
     assert.deepEqual(await now(), [false, "true", true], "unfolded: a zone heating");
     // A press on the header, wherever nothing else takes it
@@ -65,6 +65,12 @@ for (const illustration of [false, true]) {
     assert.deepEqual(await now(), [false, "true", true]);
     await show(undefined, home(false));
     assert.deepEqual(await now(), [false, null, true], "nothing to fold unless asked");
+    // A single device: the header of the list with its name, and its tile; its own header without `fold`
+    await show(false, home(true), ["climate.a"]);
+    assert.deepEqual(await now(), [false, "true", true]);
+    assert.ok(await page.evaluate(() => !el.shadowRoot.querySelector(".lone") && el.shadowRoot.textContent.split("Kitchen").length > 2));
+    await show(undefined, home(true), ["climate.a"]);
+    assert.ok(await page.evaluate(() => !el.shadowRoot.querySelector(".ovfold") && !!el.shadowRoot.querySelector(".lone")));
     assert.deepEqual(errors, []);
     await page.close();
   });

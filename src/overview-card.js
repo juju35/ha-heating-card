@@ -42,7 +42,7 @@ export const OV_URGENT_MS = 10000;
 export const listOf = (v) => [].concat(v ?? []).filter((x) => x != null && x !== "");
 
 // `fold`: the card folds on its header, which stays with its buttons. `true` folded, `false` unfolded, `auto` unfolded when
-// something in it is `awake` as it is first drawn; then as it was left. Nothing to fold with a single device.
+// something in it is `awake` as it is first drawn; then as it was left..
 const ovFoldTaps = (card) =>
   card.addEventListener?.(
     "click",
@@ -287,7 +287,8 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     const c = this._config;
     const models = zones.map((z) => this._model(z));
     for (const m of models) m.alerts = this._alertsOf(m);
-    const lone = models.length === 1;
+    // With `fold`, a lone zone keeps the header of the list: in a room of House Card, all the cards read alike.
+    const lone = models.length === 1 && c.fold == null;
     const awake = models.some((m) => m.heating || m.alert || m.alerts.length);
     const chevron = ovFold(this, !lone, awake, esc(c.title || c.name || this._t("title")));
     const parts = this._parts(models.length);
@@ -300,7 +301,9 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       const avg = !parts.summary && temps.length ? `${this._t("ov_average")} ${this._temp(temps.reduce((x, m) => x + m.cur, 0) / temps.length)}` : "";
       this._orders = c.show_actions === false ? [] : listOf(c.actions ?? OV_DEFAULT_ACTIONS).filter((o) => OV_ORDERS.includes(o)).map((o) => [o, this._plan(o, models)]);
       this._chevron = chevron;
-      html.push(this._header(c.title || c.name || this._t("title"), [summary.sub, avg].filter(Boolean).join(" · "), summary, this._focus(models)));
+      const [m] = models;
+      const sub = models.length > 1 ? [summary.sub, avg] : [m.z.name, m.cur != null ? this._temp(m.cur) : ""];
+      html.push(this._header(c.title || c.name || this._t("title"), sub.filter(Boolean).join(" · "), summary, this._focus(models)));
       if (this._ordering && this._orders.length) html.push(this._actions());
     }
     if (opened && lone) html.push(this._panel(opened, lone));
@@ -324,7 +327,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
 
   // The button of the orders for every zone, at the top right: the order every zone is on, else a house.
   _zoomButton() {
-    const chevron = this._zonesNow?.length < 2 ? "" : this._chevron || "";
+    const chevron = this._zonesNow?.length < 2 && this._config.fold == null ? "" : this._chevron || "";
     if (!this._orders?.length || this._zonesNow?.length < 2) return chevron;
     const now = this._orders.find(([, plan]) => plan.zones.length && !plan.calls.length)?.[0];
     const label = esc([this._t("ov_actions"), now && this._t(`p_${now}`)].filter(Boolean).join(" · "));
@@ -480,7 +483,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     }
     const cols = Number(c.columns) > 0 ? Math.min(6, Math.round(Number(c.columns))) : 0;
     const few = !cols && !c.compact && models.length < OV_MANY;
-    const whole = few && !byFloor && models.length === 3 ? (order.find((x) => this._keyOf(x.m.z) === big) || order.at(-1)).m : null;
+    const whole = few && !byFloor && models.length % 2 ? (order.find((x) => this._keyOf(x.m.z) === big) || order.at(-1)).m : null;
     if (whole) whole.whole = true;
     const tilesCls = ["tiles", c.compact ? "compact" : "", cols ? "fixed" : few ? "few" : ""].filter(Boolean).join(" ");
     const html = groups
