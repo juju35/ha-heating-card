@@ -613,8 +613,9 @@ export const OVERVIEW_STYLE = `
   .bare .tstep b { font-size: 17px; min-width: 40px; }
   .bare .tbadge { align-self: center; }
   .bare :is(.tpic, .tpic .picture) { width: 48px; height: 56px; }
-  /* The unfolded zone: its full card, under the header. */
-  .ovpanel { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px;
+  /* The unfolded zone: its full card, under the row of its tile; the margin shows the tile above it when the page scrolls to it. */
+  .tiles:has(> .ovpanel) { grid-auto-flow: dense; }
+  .ovpanel { grid-column: 1 / -1; min-width: 0; scroll-margin: 150px 0 12px; position: relative; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px;
              border: 1px solid color-mix(in srgb, var(--hc-color) 45%, transparent); background: color-mix(in srgb, var(--hc-color) 5%, transparent);
              --hc-text: color-mix(in srgb, var(--hc-color) 60%, var(--primary-text-color)); }
   .ovhead { display: flex; align-items: center; gap: 8px; min-height: 24px; padding-right: 36px; }

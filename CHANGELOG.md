@@ -3,12 +3,13 @@
 ## 1.27.0 - 2026-12-29
 
 ### Features
-- **Overview card, redrawn**: − and + set a thermostat's target from its tile, and a tap on a zone unfolds its full card under the header, the other tiles staying in place. The orders for every zone are behind one button of the header, still confirmed.
+- **Overview card, redrawn**: − and + set a thermostat's target from its tile, and a tap on a zone unfolds its full card under its row, the other tiles staying in place. The orders for every zone are behind one button of the header, still confirmed.
 - **As much as needed**: under four zones, the summary and the floors go and the zones that heat come first (`show_summary: true`, `group_by: floor` and `sort: area` bring them back). A single zone gets a header of its own, with its target; an open window or a low battery takes the place of its state.
 - **Order and pictures**: in the visual editor of the overview, the zones in a list, dragged in the order wanted, their picture picked among the nine the card draws, hidden with an eye. In YAML, `entities`.
 
 ### Maintenance
 - `zoom` no longer applies to the overview: its zones unfold in place.
+- The page never jumps: a card unfolds under the row of its tile, and the tiles keep their places for a minute after they moved or the card was touched.
 
 ## 1.26.0 - 2026-12-28
 

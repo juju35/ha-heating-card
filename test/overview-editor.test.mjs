@@ -84,3 +84,41 @@ live("the editor lists the zones: their picture, their order, hidden ones, back 
   await page.locator('[data-act="reset"]').click();
   assert.deepEqual(await last(), { type: "custom:heating-overview-card-editor", title: "Home" });
 });
+
+live("a zone unfolds under the row of its tile: the page never goes up, nor when it is folded back", "heating-overview-card", {}, async (page) => {
+  await page.setViewportSize({ width: 1000, height: 500 });
+  await page.evaluate(() => {
+    for (const where of ["afterbegin", "beforeend"]) document.body.insertAdjacentHTML(where, '<div style="height: 1500px"></div>');
+    window.tile = () => [...window.el.shadowRoot.querySelectorAll(".tile")].at(-1).getBoundingClientRect();
+    window.scrollTo(0, window.scrollY + window.tile().bottom - 300);
+  });
+  const at = () => page.evaluate(() => ({ y: Math.round(window.scrollY), tile: window.tile().bottom, panel: window.el.shadowRoot.querySelector(".ovpanel")?.getBoundingClientRect().top }));
+  const before = await at();
+  await page.locator(".tile .ovhit").last().click({ position: { x: 60, y: 8 } });
+  await page.waitForTimeout(700);
+  const open = await at();
+  assert.ok(open.y >= before.y, `${before.y} -> ${open.y}`);
+  assert.ok(open.panel >= open.tile && open.panel - open.tile < 40, JSON.stringify(open));
+  await page.locator(".tile .ovhit").last().click({ position: { x: 60, y: 8 } });
+  await page.waitForTimeout(100);
+  const folded = await at();
+  assert.equal(folded.panel, undefined);
+  assert.equal(folded.y, open.y);
+});
+
+live("a zone that starts heating keeps its place under the finger, then takes its own", "heating-overview-card", { sort: "state", group_by: "none" }, async (page) => {
+  const places = await page.evaluate(() => {
+    const names = () => [...window.el.shadowRoot.querySelectorAll(".tname")].map((n) => n.textContent).join();
+    const before = names();
+    window.el.dispatchEvent(new Event("pointermove"));
+    const { hass } = window.el;
+    const states = Object.fromEntries(Object.entries(hass?.states || window.el._hass.states).map(([id, s]) => [id, id.startsWith("climate.") ? { ...s, state: "heat", attributes: { ...s.attributes, hvac_action: s.attributes.hvac_action === "heating" ? "idle" : "heating" } } : s]));
+    window.el.hass = { ...window.el._hass, states };
+    const held = names();
+    window.el._settled = 0;
+    window.el._refresh();
+    return { before, held, after: names() };
+  });
+  assert.equal(places.held, places.before);
+  assert.notEqual(places.after, places.before);
+});
