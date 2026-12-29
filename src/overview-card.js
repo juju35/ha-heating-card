@@ -41,6 +41,33 @@ export const OV_STEADY_MS = 60000;
 export const OV_URGENT_MS = 10000;
 export const listOf = (v) => [].concat(v ?? []).filter((x) => x != null && x !== "");
 
+// `fold`: the card folds on its header, which stays with its buttons. `true` folded, `false` unfolded, `auto` unfolded when
+// something in it is `awake` as it is first drawn; then as it was left. Nothing to fold with a single device.
+const ovFoldTaps = (card) =>
+  card.addEventListener?.(
+    "click",
+    (ev) => {
+      const button = ev.composedPath?.()[0]?.closest?.(".ovfold");
+      if (!button || button.getRootNode() !== card.shadowRoot) return;
+      ev.stopPropagation();
+      card._folded = !card._folded;
+      card.toggleAttribute("folded", card._folded);
+      button.setAttribute("aria-expanded", String(!card._folded));
+    },
+    true,
+  );
+// The arrows of the mini cards (mdi:arrow-expand, mdi:arrow-collapse), and the chevron a page can ask for instead.
+const OV_FOLD_OUT = "M10,21V19H6.41L10.91,14.5L9.5,13.09L5,17.59V14H3V21H10M14.5,10.91L19,6.41V10H21V3H14V5H17.59L13.09,9.5L14.5,10.91Z";
+const OV_FOLD_IN = "M19.5,3.09L15,7.59V4H13V11H20V9H16.41L20.91,4.5L19.5,3.09M4,13V15H7.59L3.09,19.5L4.5,20.91L9,16.41V20H11V13H4Z";
+// `label`: the title, escaped.
+const ovFold = (card, many, awake, label) => {
+  const { fold } = card._config;
+  const folds = many && fold != null;
+  if (folds) card._folded ??= fold === "auto" ? !awake : fold !== false;
+  card.toggleAttribute?.("folded", !!folds && card._folded);
+  return folds ? `<button class="ovfold" data-k="fold" aria-expanded="${!card._folded}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="out" d="${OV_FOLD_OUT}"/><path class="in" d="${OV_FOLD_IN}"/></svg><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>` : "";
+};
+
 export class HeatingOverviewCard extends HeatingMiniCard {
   // For the list of the visual editor: this card, whose options have no default written there.
   static tag = "heating-overview-card";
@@ -57,6 +84,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
 
   constructor() {
     super();
+    ovFoldTaps(this);
     // A tap elsewhere on the page closes the confirmation (as Cancel), the orders and the unfolded zone; Escape too.
     this._dismiss = watchOutside(
       (ev) => isOutside(this, ev),
@@ -94,7 +122,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
   }
 
   setConfig(config) {
-    this._places = null;
+    this._places = this._folded = null;
     super.setConfig(config);
   }
 
@@ -260,6 +288,8 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     const models = zones.map((z) => this._model(z));
     for (const m of models) m.alerts = this._alertsOf(m);
     const lone = models.length === 1;
+    const awake = models.some((m) => m.heating || m.alert || m.alerts.length);
+    const chevron = ovFold(this, !lone, awake, esc(c.title || c.name || this._t("title")));
     const parts = this._parts(models.length);
     const summary = this._summary(models);
     const opened = this._opened ? models[this._zone] : null;
@@ -269,6 +299,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       const temps = models.filter((m) => m.cur != null);
       const avg = !parts.summary && temps.length ? `${this._t("ov_average")} ${this._temp(temps.reduce((x, m) => x + m.cur, 0) / temps.length)}` : "";
       this._orders = c.show_actions === false ? [] : listOf(c.actions ?? OV_DEFAULT_ACTIONS).filter((o) => OV_ORDERS.includes(o)).map((o) => [o, this._plan(o, models)]);
+      this._chevron = chevron;
       html.push(this._header(c.title || c.name || this._t("title"), [summary.sub, avg].filter(Boolean).join(" · "), summary, this._focus(models)));
       if (this._ordering && this._orders.length) html.push(this._actions());
     }
@@ -293,10 +324,11 @@ export class HeatingOverviewCard extends HeatingMiniCard {
 
   // The button of the orders for every zone, at the top right: the order every zone is on, else a house.
   _zoomButton() {
-    if (!this._orders?.length || this._zonesNow?.length < 2) return "";
+    const chevron = this._zonesNow?.length < 2 ? "" : this._chevron || "";
+    if (!this._orders?.length || this._zonesNow?.length < 2) return chevron;
     const now = this._orders.find(([, plan]) => plan.zones.length && !plan.calls.length)?.[0];
     const label = esc([this._t("ov_actions"), now && this._t(`p_${now}`)].filter(Boolean).join(" · "));
-    return `<button class="zoom orders" data-action="orders" style="--ac:${now ? OV_COLORS[now] : "currentColor"}" title="${label}" aria-label="${label}" aria-expanded="${!!this._ordering}">${svgIcon(now ? OV_ICONS[now] : "home")}</button>`;
+    return `<button class="zoom orders" data-action="orders" style="--ac:${now ? OV_COLORS[now] : "currentColor"}" title="${label}" aria-label="${label}" aria-expanded="${!!this._ordering}">${svgIcon(now ? OV_ICONS[now] : "home")}</button>${chevron}`;
   }
 
   // The target of a thermostat on its tile, a button on each side; nothing for a range, or a target set elsewhere.
