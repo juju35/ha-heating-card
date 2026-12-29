@@ -545,6 +545,29 @@ export const MINI_STYLE = `
 export const OVERVIEW_STYLE = `
   :host { --hc-natural-width: 400px; }
   .overview .header { margin-bottom: 0; }
+  /* The button that folds the card: the one of the mini cards, in the corner. A page that shows several cards one under
+     the other can have a chevron instead, and the whole header for it, by these properties (--fold-…). */
+  .ovfold { all: unset; box-sizing: border-box; flex: none; order: 9; cursor: pointer; position: var(--fold-position, relative); width: var(--fold-width, 24px); height: var(--fold-height, 24px); margin: var(--fold-margin, -4px -4px -4px 0);
+          align-self: var(--fold-align, flex-start); display: grid; place-items: center; border-radius: 50%; color: var(--secondary-text-color); }
+  .ovfold::after { content: ""; position: absolute; inset: var(--fold-area, -8px); border-radius: var(--fold-radius, 50%); }
+  .ovfold:hover { background: var(--fold-hover, color-mix(in srgb, var(--secondary-text-color) 16%, transparent)); color: var(--primary-text-color); }
+  .ovfold:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+  .ovfold svg { width: 16px; height: 16px; fill: currentColor; display: var(--fold-arrows, block); pointer-events: none; }
+  .ovfold svg.chevron { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: var(--fold-chevron, none); }
+  .ovfold[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+  .ovfold[aria-expanded="true"] .out, .ovfold[aria-expanded="false"] .in { display: none; }
+  .header:has(> .ovfold) { position: relative; }
+  .header:has(> .ovfold) > .zoom.orders { position: relative; z-index: 1; }
+  .banner .ovfold { position: absolute; z-index: 1; inset: var(--fold-corner, 5px 5px auto auto); width: var(--fold-wide, 24px); height: var(--fold-wide, 24px); margin: 0; padding: var(--fold-padding, 0); place-items: var(--fold-place, center);
+          color: #33506b; background: var(--fold-plate, rgba(255,255,255,.55)); box-shadow: var(--fold-plate, inset 0 0 0 1px rgba(255,255,255,.7)); }
+  .banner.night .ovfold { color: #fff; background: var(--fold-plate, rgba(255,255,255,.12)); box-shadow: var(--fold-plate, inset 0 0 0 1px rgba(255,255,255,.2)); }
+  .banner .ovfold:hover { color: #33506b; background: var(--fold-plate, rgba(255,255,255,.75)); }
+  .banner.night .ovfold:hover { color: #fff; background: var(--fold-plate, rgba(255,255,255,.22)); }
+  .banner .ovfold svg.chevron { box-sizing: border-box; width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: rgba(255,255,255,.6); }
+  .banner.night .ovfold svg.chevron { background: rgba(20,26,38,.45); }
+  :host([folded]) .banner:has(.ovfold) { margin-bottom: -12px; }
+  .banner:has(.ovfold) .zoom.orders { right: 38px; }
+  :host([folded]) :is(.groups, .stats, .overview > .chips) { display: none; }
   :is(.act, .btn):focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
   /* Summary: zones heating, average temperature (coldest – warmest), average target. */
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; }

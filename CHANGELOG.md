@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.28.0 - 2026-12-29
+
+### Features
+- **`fold`**: the overview folds on its header, with the button of the mini cards. `auto` unfolds it when a zone is heating. House Card (1.12.0 or later) uses it for the open rooms; nothing changes without it.
+
 ## 1.27.0 - 2026-12-29
 
 ### Features
