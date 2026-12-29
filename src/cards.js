@@ -595,11 +595,15 @@ export class HeatingCard extends HTMLElement {
       return;
     }
     this._renderError = false;
+    const asked = !this._sig;
     this._sig = sig;
     clearTimeout(this._overrideTimer);
     if (!this._gone && this._nextOverride) {
       this._overrideTimer = setTimeout(() => this._refresh(), Math.min(2147483647, Math.max(0, this._nextOverride - Date.now())));
     }
+    // Drawn the same (a state that changed in something the card does not show): nothing to write, nor to measure again.
+    if (!asked && html === this._html) return;
+    this._html = html;
     morph(this.shadowRoot, html);
     this._fitPill();
     // A new <ha-card> (first render) shows its content once Home Assistant has rendered it, a microtask later: the

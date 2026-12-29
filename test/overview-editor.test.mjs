@@ -122,3 +122,16 @@ live("a zone that starts heating keeps its place under the finger, then takes it
   assert.equal(places.held, places.before);
   assert.notEqual(places.after, places.before);
 });
+
+live("a state that changes in something the card does not show writes nothing", "heating-overview-card", {}, async (page) => {
+  const changes = await page.evaluate(async () => {
+    await new Promise((r) => setTimeout(r, 100));
+    let n = 0;
+    new MutationObserver((l) => (n += l.length)).observe(window.el.shadowRoot, { childList: true, subtree: true, attributes: true, characterData: true });
+    const hass = window.el._hass;
+    for (let i = 0; i < 5; i++) window.el.hass = { ...hass, states: Object.fromEntries(Object.entries(hass.states).map(([id, s]) => [id, { ...s, last_reported: String(i) }])) };
+    await new Promise((r) => setTimeout(r, 50));
+    return n;
+  });
+  assert.equal(changes, 0);
+});
