@@ -595,11 +595,15 @@ export class HeatingCard extends HTMLElement {
       return;
     }
     this._renderError = false;
+    const asked = !this._sig;
     this._sig = sig;
     clearTimeout(this._overrideTimer);
     if (!this._gone && this._nextOverride) {
       this._overrideTimer = setTimeout(() => this._refresh(), Math.min(2147483647, Math.max(0, this._nextOverride - Date.now())));
     }
+    // Drawn the same (a state that changed in something the card does not show): nothing to write, nor to measure again.
+    if (!asked && html === this._html) return;
+    this._html = html;
     morph(this.shadowRoot, html);
     this._fitPill();
     // A new <ha-card> (first render) shows its content once Home Assistant has rendered it, a microtask later: the
@@ -1483,12 +1487,13 @@ export class HeatingCard extends HTMLElement {
       .join("")}</div>`;
   }
 
-  _zoneBody(m) {
+  // `drawn`: the zone's device is in the header already.
+  _zoneBody(m, drawn = this._illustrated()) {
     const z = m.z;
     if (z.missing) return `<div class="empty">${svgIcon("alert")}${esc(`${this._t("not_found")}: ${z.entity || z.pilot_wire.join(", ")}`)}</div>`;
     const c = this._config;
     // The illustrated header draws the zone's device: the hero keeps the temperatures.
-    const pic = this._illustrated() ? "" : this._picture(m);
+    const pic = drawn ? "" : this._picture(m);
     const fires = c.show_fires !== false && m.online && (m.fireplace || (m.stove && !m.boiler && z.ent.flue_gas));
     // A fireplace's room temperature is the fires' second figure: no hero repeating it under the illustrated header.
     const hero = m.fireplace && fires && !pic && !m.chips.length ? "" : `<div class="hero" style="--hc-color:${m.color}">${pic}<div class="info">${this._heroInfo(m)}${m.chips.length ? `<div class="chips">${m.chips.join("")}</div>` : ""}</div></div>`;

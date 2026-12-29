@@ -16,6 +16,7 @@ const WOOD_STOVE = {
   wood_per_hour: 0.0125,
   wood_unit: "stere",
 };
+const THREE = { entities: ["climate.salon_thermostat", "climate.chambre_vanne", "climate.bureau_thermostat"] };
 const BATHROOM = { pilot_wire: "select.salle_de_bain_seche_serviettes", name: "Bathroom", temperature: "sensor.salle_de_bain_temperature", humidity: "sensor.salle_de_bain_humidite" };
 
 export const shots = [
@@ -55,7 +56,10 @@ export const shots = [
   // The overview of the whole home, floor by floor: summary, alerts, pilot wire orders, quick actions and one tile per zone.
   ...twins("overview-card", { type: "heating-overview-card", width: 460, config: {} }),
   // A quick action asks first, at the top of the card: the zones it reaches, and those it cannot.
-  ...twins("overview-card-confirm", { type: "heating-overview-card", width: 460, config: {}, clicks: ['[data-action="order"][data-value="frost"]'] }),
+  ...twins("overview-card-confirm", { type: "heating-overview-card", width: 460, config: {}, clicks: ['[data-action="orders"]', '[data-action="order"][data-value="frost"]'] }),
+  // Three zones, one unfolded under the header; and a single zone.
+  ...twins("overview-card-open", { type: "heating-overview-card", width: 460, config: { ...THREE, illustration: false, collapsed: ["pilot_wire", "schedule"] }, clicks: ['.ovhit[data-zone="0"]'] }),
+  ...twins("overview-card-single", { type: "heating-overview-card", width: 460, config: { entities: ["climate.salon_thermostat"] } }),
   // Compact tiles, without the quick actions, coldest zone first.
   ...twins("overview-card-compact", { type: "heating-overview-card", width: 380, config: { compact: true, show_actions: false, sort: "temperature" } }),
   // The pilot wire radiators' energy today and its cost: the home's in the summary, each zone's on its tile.

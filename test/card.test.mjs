@@ -1056,11 +1056,11 @@ test("a zone with a thermostat heats while one of its pilot wire radiators draws
   // The status pill says it heats, the thermostat's own state stays in the subtitle.
   assert.match(html(on), /class="st bst heating"[^>]*title="Heating · Radiator"/);
   assert.match(html(on), /<div class="sub" title="[^"]*Idle/);
-  // Counted as heating by the overview, its tile glowing.
+  // The overview says it too.
   const ov = new hc.HeatingOverviewCard();
   ov.setConfig(config);
   ov.hass = hass;
-  assert.match(ov.shadowRoot.innerHTML, /class="tile on heating active/);
+  assert.match(ov.shadowRoot.innerHTML, /class="stt">Heating · Radiator</);
   // A radiator without a power sensor on comfort leaves the thermostat's word.
   const noSensor = card({ zones: [{ entity: "climate.salon_thermostat", pilot_wire: ["switch.sdb_radiateur"] }] }, hass);
   assert.equal(noSensor._model(noSensor._zones()[0]).heating, false);
@@ -1270,7 +1270,7 @@ test("a zone of room sensors only is online while one of its sensors reads, neve
   assert.deepEqual([m.online, m.status], [false, "Unavailable"]);
   assert.match(html(c), new RegExp(`chip" data-entity="${T.replace(/\./g, "\\.")}"[^>]*title="Device offline"`));
   [c] = model(withStates({ [T]: "unavailable", [H]: "unavailable" }), hc.HeatingOverviewCard);
-  assert.match(html(c), /title="Device offline: Cellar"/);
+  assert.match(html(c), /class="stt">Device offline</);
 });
 
 test("a zone of room sensors only shows a thermometer, no device, and its humidity on the mini card (#60)", () => {

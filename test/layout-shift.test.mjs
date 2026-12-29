@@ -231,7 +231,7 @@ test("compact tiles compare targets and keep native preheating visible (#85)", a
     h.states["sensor.plan"] = { state: "17", attributes: {} };
     h.states["binary_sensor.warm"] = { state: "on", attributes: {} };
     const el = document.createElement("heating-overview-card");
-    el.setConfig({ compact: true, zones: [{ entity, scheduled_temperature: "sensor.plan", preheating_active: "binary_sensor.warm" }] });
+    el.setConfig({ compact: true, zones: [{ entity, scheduled_temperature: "sensor.plan", preheating_active: "binary_sensor.warm" }, "climate.bureau_thermostat"], sort: "area" });
     el.hass = { ...h, callService: async () => {}, callWS: async () => ({}) };
     document.body.appendChild(el);
   }, hass);

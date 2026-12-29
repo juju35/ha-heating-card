@@ -3,7 +3,7 @@ import { pickerDefine } from "./card-picker.js";
 import { REPO, VERSION } from "./core.js";
 import { HeatingCard, HeatingMiniCard } from "./cards.js";
 import { HeatingOverviewCard } from "./overview-card.js";
-import { HeatingCardEditor, HeatingMiniCardEditor, HeatingOverviewCardEditor } from "./visual-editors.js";
+import { HeatingCardEditor, HeatingMiniCardEditor, HeatingOverviewCardEditor, HeatingZonesEditor } from "./visual-editors.js";
 
 export const define = (name, cls) => {
   if (!customElements.get(name)) pickerDefine(name, cls);
@@ -14,6 +14,7 @@ define("heating-card-editor", HeatingCardEditor);
 define("heating-mini-card-editor", HeatingMiniCardEditor);
 define("heating-overview-card", HeatingOverviewCard);
 define("heating-overview-card-editor", HeatingOverviewCardEditor);
+define("heating-overview-zones-editor", HeatingZonesEditor);
 
 window.customCards = window.customCards || [];
 for (const card of [

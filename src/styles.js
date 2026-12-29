@@ -545,7 +545,7 @@ export const MINI_STYLE = `
 export const OVERVIEW_STYLE = `
   :host { --hc-natural-width: 400px; }
   .overview .header { margin-bottom: 0; }
-  :is(.tile, .act, .btn):focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
+  :is(.act, .btn):focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
   /* Summary: zones heating, average temperature (coldest – warmest), average target. */
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; }
   .stat { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 9px; border-radius: 10px;
@@ -582,11 +582,54 @@ export const OVERVIEW_STYLE = `
   .tiles.fixed { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
   /* A zone: its state icon, name, room temperature and target, state, and what needs a look. */
   .tile { position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box; min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr);
-          grid-template-areas: "ic name" "ic temp" "ic sub" "more more"; column-gap: 8px; align-items: center; align-content: start; padding: 8px 16px 8px 8px;
+          grid-template-areas: "ic name" "ic temp" "ic sub" "step step" "more more"; column-gap: 8px; align-items: center; align-content: start; padding: 8px 16px 8px 8px;
           border-radius: 10px; background: var(--secondary-background-color, rgba(128,128,128,.1)); border: 1px solid transparent; transition: background .2s, border-color .2s; }
-  .tile[role="button"] { cursor: pointer; }
-  .tile[role="button"]:hover { background: color-mix(in srgb, var(--zc) 10%, var(--secondary-background-color, rgba(128,128,128,.1))); }
+  .tile:has(.ovhit):hover { background: color-mix(in srgb, var(--zc) 10%, var(--secondary-background-color, rgba(128,128,128,.1))); }
   .tile.na { opacity: .6; }
+  .tile.sel { border-color: color-mix(in srgb, var(--zc) 60%, transparent); }
+  /* The button of a zone covers it, under its − and + and its chips. */
+  .ovhit { all: unset; position: absolute; inset: 0; z-index: 1; border-radius: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :is(.ovhit, .ovclose):focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: -2px; }
+  .tstep, .tmore [data-entity] { position: relative; z-index: 2; }
+  /* Its target, − and + on each side. */
+  .tstep { pointer-events: none; grid-area: step; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 6px -8px 0 0; --hc-color: var(--zc); }
+  .tstep .round { pointer-events: auto; }
+  .tstep b { font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--primary-text-color); }
+  .tile.heating .tstep b, .tstep b.pending { color: var(--hc-text); }
+  /* Two or three zones: two columns, one that heats (else the last) on a row of its own when they are three. */
+  .tiles.few { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }
+  .few .tile.whole { grid-column: 1 / -1; grid-template-columns: 56px minmax(0, 1fr) auto;
+          grid-template-areas: "ic name step" "ic temp step" "ic sub step" "more more more"; }
+  .few .tile.whole :is(.tpic, .tpic .picture) { width: 56px; height: 65px; }
+  .few .tile.whole .tstep { margin: 6px 0 0; gap: 12px; }
+  /* One zone: the header is its own, its target under the picture, or beside it. */
+  .lone { display: flex; flex-direction: column; gap: 8px; --hc-text: color-mix(in srgb, var(--zc) 60%, var(--primary-text-color)); }
+  .lhead { position: relative; min-width: 0; }
+  .lone .tstep { justify-content: center; gap: 22px; margin: 0; }
+  .lone .tstep b { font-size: 24px; font-weight: 400; min-width: 60px; text-align: center; }
+  .lone.bare { flex-direction: row; align-items: center; }
+  .bare .lhead { flex: 1; border-radius: 10px; }
+  .bare .tstep { gap: 6px; }
+  .bare .tstep b { font-size: 17px; min-width: 40px; }
+  .bare .tbadge { align-self: center; }
+  .bare :is(.tpic, .tpic .picture) { width: 48px; height: 56px; }
+  /* The unfolded zone: its full card, under the row of its tile; the margin shows the tile above it when the page scrolls to it. */
+  .tiles:has(> .ovpanel) { grid-auto-flow: dense; }
+  .ovpanel { grid-column: 1 / -1; min-width: 0; scroll-margin: 150px 0 12px; position: relative; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px;
+             border: 1px solid color-mix(in srgb, var(--hc-color) 45%, transparent); background: color-mix(in srgb, var(--hc-color) 5%, transparent);
+             --hc-text: color-mix(in srgb, var(--hc-color) 60%, var(--primary-text-color)); }
+  .ovhead { display: flex; align-items: center; gap: 8px; min-height: 24px; padding-right: 36px; }
+  .ovhead b { font-size: 15px; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--primary-text-color); }
+  .ovhead .st { margin: 0; align-self: center; flex: none; }
+  .ovclose { all: unset; position: absolute; top: 2px; right: 2px; z-index: 3; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--secondary-text-color); }
+  .ovpanel.alone .hero { padding-right: 36px; }
+  /* The orders for every zone, behind a button of the header. */
+  .zoom.orders { width: 36px; height: 36px; color: color-mix(in srgb, var(--ac) 70%, var(--primary-text-color)); border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box; margin: 0; align-self: center; }
+  .zoom.orders .icon { width: 20px; height: 20px; }
+  .zoom.orders[aria-expanded="true"] { background: color-mix(in srgb, var(--ac) 18%, transparent); }
+  .banner .zoom.orders { border: none; color: color-mix(in srgb, var(--ac) 45%, #33506b); }
+  .banner.night .zoom.orders { color: color-mix(in srgb, var(--ac) 55%, #fff); }
+  .banner:has(.orders) { --z: 46px; --hc-zw: 48px !important; }
   /* Tile B look: a neutral background whatever the state — the state reads from the icon or the device, the coloured
      state line and the status dot in the corner (amber alert, the zone's colour while on, grey at rest). */
   .sdot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--disabled-text-color, #9e9e9e); opacity: .55; }
@@ -604,7 +647,7 @@ export const OVERVIEW_STYLE = `
   .tpic .picture { width: 40px; height: 46px; transition: transform .2s; }
   .tpic .picture svg { filter: drop-shadow(0 1.5px 3px rgba(0,0,0,.2)); }
   .tile:not(.on) .tpic .picture { opacity: .8; }
-  .tile[role="button"]:hover .tpic .picture { transform: scale(1.06); }
+  .tile:has(.ovhit):hover .tpic .picture { transform: scale(1.06); }
   .tbadge .adot { position: absolute; top: 0; right: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--hc-warn);
                   box-shadow: 0 0 0 2px var(--card-background-color, #fff); animation: hc-pulse 2s ease-in-out infinite; }
   .tname { grid-area: name; font-size: 13px; font-weight: 500; line-height: 1.25; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -631,6 +674,8 @@ export const OVERVIEW_STYLE = `
   .tile.boost .heat path { animation-duration: 1.4s; }
   .tile.boost .heat path:nth-child(2) { animation-delay: .45s; }
   .tile.boost .heat path:nth-child(3) { animation-delay: .9s; }
+  .tile:has(.tstep) .heat { top: 10px; right: 14px; bottom: auto; }
+  .few .tile.whole .heat { display: none; }
   /* Compact tiles: one line each, the temperature at the right, an alert as a dot on the icon. */
   .tiles.compact { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .tiles.compact.fixed { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
@@ -658,6 +703,12 @@ export const OVERVIEW_STYLE = `
     .stat { padding: 6px 7px; }
     .si, .sv small + b + small { display: none; }
     .sv b { font-size: 14px; }
+  }
+  @container (max-width: 300px) {
+    .tiles.few { grid-template-columns: minmax(0, 1fr); }
+    .few .tile.whole { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: "ic name" "ic temp" "ic sub" "step step" "more more"; }
+    .few .tile.whole :is(.tpic, .tpic .picture) { width: 40px; height: 46px; }
+    .lone.bare { flex-direction: column; align-items: stretch; }
   }
   @container (max-width: 230px) {
     .al { flex-basis: 100%; }
