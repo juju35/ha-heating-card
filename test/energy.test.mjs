@@ -218,7 +218,7 @@ test("a meter given to several radiators is counted once in the zone's and the h
   const shared = { entity: TOWEL, energy: "sensor.salon_radiateur_energy" };
   const c = await card({ zones: [{ name: "Both", pilot_wire: [SALON, shared] }] });
   assert.ok(Math.abs(c._zoneEnergy(c._zones()[0]) - 3.1) < 1e-9);
-  const ov = await card({ zones: [{ name: "A", pilot_wire: [SALON] }, { name: "B", pilot_wire: [shared] }] }, recorded(), hc.HeatingOverviewCard);
+  const ov = await card({ show_summary: true, zones: [{ name: "A", pilot_wire: [SALON] }, { name: "B", pilot_wire: [shared] }] }, recorded(), hc.HeatingOverviewCard);
   assert.match(html(ov), /class="chip nrg" title="Energy today">.*?<span>Today<\/span><b>3\.1 kWh<\/b>/);
 });
 

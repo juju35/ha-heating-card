@@ -18,5 +18,6 @@ import "./illustrated-header.js";
 import "./styles.js";
 import "./cards.js";
 import "./overview-card.js";
+import "./overview-editor.js";
 import "./visual-editors.js";
 import "./register.js";

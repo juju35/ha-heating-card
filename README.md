@@ -62,7 +62,7 @@ The cards work on top of the integrations you already use: any `climate` entity 
 - The header icon says the status (heating in the heat or boost color, eco green, frost protection blue, idle or off grey, an open window or low battery amber, unavailable red), with the integration's logo (Netatmo, tado°, Heatzy, ZHA) in a badge; the subtitle counts the zones heating, or gives the zone's state and preset
 - **Energy today** of the pilot wire radiators metered by their module (a Nodon SIN-4-FP-21, a Legrand cable outlet, a metering relay…): *1.2 kWh today* next to each radiator's power, the zone's total on the mini card and on its overview tile, the whole home's in the overview summary, with its cost at `price` (a fixed price per kWh, in Home Assistant's currency)
 - Mini card: the overview of the zones, one row each, a click unfolding the full card on that zone; on one zone, the compact thermostat with − / + and power. Detail button at the top right; a click anywhere outside the card brings the compact view back
-- **Overview card**: the heating of the whole home at a glance, **floor by floor** (one tile per zone: the zone's own device drawn small — wall thermostat, radiator or radiator valve, as on the climate-air overview —, state, room temperature and target, preset, pilot wire radiators, schedule, alerts), a **summary** (zones heating, average room temperature from the coldest to the warmest zone, average target, open windows, low batteries, devices offline, pilot wire radiators per order) and **quick actions** for every zone (*Comfort*, *Eco*, *Frost protection*, *Away*, *Off*) confirmed at the top of the card; a tap on a zone unfolds the full card on it. Tiles keep a neutral background: each one has a status dot in its corner (the zone's color while it heats or is on, amber on an alert, grey at rest) and a colored state line, the device of a zone that heats heats as on the full card and heat rises over it; filters by area, floor and entity, sorts, compact tiles
+- **Overview card**: the heating of the whole home at a glance, **floor by floor** (one tile per zone: the zone's own device drawn small — wall thermostat, radiator or radiator valve, as on the climate-air overview —, state, room temperature and target, preset, pilot wire radiators, schedule, alerts), a **summary** (zones heating, average room temperature from the coldest to the warmest zone, average target, open windows, low batteries, devices offline, pilot wire radiators per order) and **quick actions** for every zone (*Comfort*, *Eco*, *Frost protection*, *Away*, *Off*) behind the button of the header, confirmed at the top of the card; − and + set a thermostat's target from its tile, and a tap on a zone unfolds its full card under the header, the other tiles staying in place. Under four zones, the summary and the floors go and what heats comes first; a single zone gets a header of its own. Tiles keep a neutral background: each one has a status dot in its corner (the zone's color while it heats or is on, amber on an alert, grey at rest) and a colored state line, the device of a zone that heats heats as on the full card and heat rises over it; filters by area, floor and entity, sorts, compact tiles, and in the visual editor the zones in a list: their order, their picture, hidden with an eye
 - Collapsible sections (the schedule folded by default), folded back on a click elsewhere
 - Sections view: the full card and the overview take 12 columns and at least 6, the mini card 6; narrow widths get their own layout (see [Screenshots](#screenshots))
 - Click a temperature or another reading, a chip, the illustration or the schedule state to open its Home Assistant history (more-info dialog)
@@ -248,7 +248,6 @@ actions:
   - eco
   - frost
   - away
-zoom: true
 language: en
 ```
 
@@ -288,7 +287,7 @@ language: en
 | `illustration` | All | `true` | `false` keeps the classic header (round icon, title and status pill) instead of the illustrated one, the device then drawn next to the temperatures. Any other value is the zone's illustration (see [Zone options](#zone-options)) |
 | `illustration_theme` | All | `auto` | Colors of the illustrated header: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `room_type` | All | — | The room behind the device of the illustrated header. Not set: the usual one, by device. A heated floor keeps its own. `none`: a plain wall; or a room, with its walls, its floor and its furniture: `living`, `kitchen`, `dining`, `bedroom`, `kids`, `nursery`, `teen`, `guest`, `bathroom`, `toilets`, `hallway`, `entry`, `office`, `laundry`, `garage`, `workshop`, `cellar`, `attic`, `cinema`, `gym`, `games`, `loggia`, `veranda`, `terrace`, `garden`, `pool` |
-| `zoom` | Mini, Overview | `true` | Detail button at the top right that unfolds the full card (a click elsewhere folds it back). The full card's options (`show_controls`, `show_sensors`, `show_pilot_wire`, `show_schedule`, `collapsed`…) set the unfolded view, and can be set on the mini card and the overview too, in YAML or in their visual editor |
+| `zoom` | Mini | `true` | Detail button at the top right that unfolds the full card (a click elsewhere folds it back). The full card's options (`show_controls`, `show_sensors`, `show_pilot_wire`, `show_schedule`, `collapsed`…) set the unfolded view, and can be set on the mini card and the overview too, in YAML or in their visual editor |
 | `language` | All | Auto | Force language: `en`, `fr`, `de`, `es`, `sr`, `sr-Latn`, `it`, `nl`, `pt`, `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from HA settings; `pt-BR` gets European Portuguese) |
 
 ### Overview options
@@ -301,13 +300,14 @@ language: en
 | `exclude_floors` | — | Floors left out |
 | `include` | — | Thermostats (`climate`) or pilot wire radiators (`select` / `switch`) not found on their own (a hidden entity, say): added to their area's zone, else as a zone of their own |
 | `exclude` | — | Entities left out: a thermostat (its zone goes too, unless it has pilot wire radiators, which then show with the area's room temperature), a pilot wire radiator, or an option toggle of the unfolded full card |
-| `group_by` | `floor` | `floor`: the zones under their floor's name (in the order of the floor levels, the areas without floor last, under *Other areas*); `none`: all together. Without floors in Home Assistant, the zones are not grouped |
-| `sort` | `area` | Order of the zones within a floor: `area` (the area registry's), `name`, `temperature` (coldest first) or `state` (alerts, then heating, on, off, offline) |
+| `entities` | — | The zones shown, in this order: a thermostat or a pilot wire radiator each, alone or as an object with `entity`, `illustration` (one of the [illustrations](#zone-options)), `name`, `icon`, `hidden` or any other [zone option](#zone-options). What the card finds about a zone (its radiators, sensors, schedule) is kept. Written by the list of the visual editor; without it, every zone |
+| `group_by` | `floor` from four zones on | `floor`: the zones under their floor's name (in the order of the floor levels, the areas without floor last, under *Other areas*); `none`: all together. Without floors in Home Assistant, the zones are not grouped |
+| `sort` | `area`, or `state` under four zones | Order of the zones within a floor: `area` (the area registry's, or that of `entities`), `name`, `temperature` (coldest first) or `state` (alerts, then heating, on, off, offline) |
 | `columns` | Auto | Number of tile columns (1 to 6); by default as many as fit, 150 px each at least |
 | `compact` | `false` | One line per zone: the zone's device, name and room temperature (an alert shows as a dot on the device) |
-| `detail` | `card` | What a tap on a zone does: `card` unfolds the full card on that zone (back to the overview with the detail button or a click elsewhere), `more-info` opens the more-info dialog of its thermostat (or first pilot wire radiator), `none` nothing |
-| `show_summary` | `true` | The summary: zones heating, average room temperature (coldest – warmest), average target, then the open windows, low batteries, devices offline and pilot wire radiators per order |
-| `show_actions` | `true` | The quick actions for every zone |
+| `detail` | `card` | What a tap on a zone does: `card` unfolds its full card under the header (folded back by its cross, Escape, a second tap or a click elsewhere), `more-info` opens the more-info dialog of its thermostat (or first pilot wire radiator), `none` nothing |
+| `show_summary` | `true` from four zones on | The summary: zones heating, average room temperature (coldest – warmest), average target, then the open windows, low batteries, devices offline and pilot wire radiators per order |
+| `show_actions` | `true` | The quick actions for every zone, behind the button of the header (none for a single zone) |
 | `actions` | `[comfort, eco, frost, away]` | The quick actions offered: `comfort`, `eco`, `frost`, `away`, `off` (see [Overview](#overview)) |
 
 The `zones` option works on the overview too: its zones are then the ones shown, grouped by the floor of their area.
@@ -607,7 +607,17 @@ The pilot wire radiators' energy today with its cost (`price: 0.2516`): the whol
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/overview-card-energy.png" alt="overview with the energy today" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/overview-card-energy-dark.png" alt="overview with the energy today, dark theme" width="400"> |
 
-A tap on a zone unfolds the full card on it, as on the mini card (see [above](#heating-mini-card)).
+A tap on a zone unfolds its full card under the header, the other tiles staying in place. Three zones here, without the picture of the header (`illustration: false`): neither summary nor floors, and the zone that heats on a row of its own.
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/overview-card-open.png" alt="overview, a zone unfolded" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/overview-card-open-dark.png" alt="overview, a zone unfolded, dark theme" width="400"> |
+
+A single zone gets a header of its own, with its target.
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/overview-card-single.png" alt="overview of a single zone" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-heating-card/main/screenshots/overview-card-single-dark.png" alt="overview of a single zone, dark theme" width="400"> |
 
 ### Narrow cards
 

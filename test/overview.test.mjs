@@ -28,6 +28,11 @@ const click = (c, dataset, extra = {}) => {
   const el = { dataset, tagName: "BUTTON", ...extra };
   c._onClick({ composedPath: () => [el], stopPropagation() {}, detail: 1 });
 };
+// The orders for every zone, behind the button of the header.
+const ordering = (c) => {
+  click(c, { action: "orders" });
+  return c;
+};
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
 test("the overview shows the whole home floor by floor, with its summary", () => {
@@ -80,12 +85,12 @@ test("a zone without floor goes under Other areas, after the floors", () => {
 });
 
 test("areas, floors and entities filter the zones", () => {
-  assert.deepEqual(tiles(card({ areas: ["bedroom", "office"] })), ["Office", "Bedroom"]);
-  assert.deepEqual(tiles(card({ exclude_areas: ["office"] })), ["Living room", "Bedroom", "Bathroom"]);
+  assert.deepEqual(tiles(card({ areas: ["bedroom", "office"], group_by: "floor" })), ["Office", "Bedroom"]);
+  assert.deepEqual(tiles(card({ exclude_areas: ["office"], sort: "area" })), ["Living room", "Bedroom", "Bathroom"]);
   assert.deepEqual(tiles(card({ floors: ["first_floor"] })), ["Bedroom", "Bathroom"]);
   assert.deepEqual(tiles(card({ exclude_floors: "first_floor" })), ["Living room", "Office"]);
   // A thermostat left out takes its zone with it, unless the zone has pilot wire radiators.
-  assert.deepEqual(tiles(card({ exclude: ["climate.bureau_thermostat"] })), ["Living room", "Bedroom", "Bathroom"]);
+  assert.deepEqual(tiles(card({ exclude: ["climate.bureau_thermostat"], sort: "area" })), ["Living room", "Bedroom", "Bathroom"]);
   const c = card({ exclude: ["climate.salon_thermostat"] });
   assert.deepEqual(tiles(c), ["Living room", "Office", "Bedroom", "Bathroom"]);
   const living = c._zonesNow[0];
@@ -96,7 +101,7 @@ test("areas, floors and entities filter the zones", () => {
 test("include adds a hidden thermostat or pilot wire radiator to its area's zone, or as a zone of its own", () => {
   const hass = mockHass();
   hass.entities = { ...hass.entities, "select.salle_de_bain_seche_serviettes": { ...hass.entities["select.salle_de_bain_seche_serviettes"], hidden: true } };
-  assert.deepEqual(tiles(card({}, hass)), ["Living room", "Office", "Bedroom"]);
+  assert.deepEqual(tiles(card({ group_by: "floor" }, hass)), ["Living room", "Office", "Bedroom"]);
   const c = card({ include: ["select.salle_de_bain_seche_serviettes"] }, hass);
   assert.deepEqual(tiles(c), ["Living room", "Office", "Bedroom", "Bathroom"]);
   const bath = c._zonesNow.find((z) => z.name === "Bathroom");
@@ -155,7 +160,7 @@ test("Cancel, a click on the backdrop, Escape or a click elsewhere close the con
 });
 
 test("off turns the thermostats off and the pilot wire radiators to off; a zone already there counts", () => {
-  const c = card({ actions: ["off"] });
+  const c = ordering(card({ actions: ["off"] }));
   const plan = c._plan("off", c._zonesNow.map((z) => c._model(z)));
   assert.deepEqual(plain(plan.zones.map((x) => x.m.z.name)), ["Living room", "Bedroom", "Office", "Bathroom"]);
   assert.deepEqual(plain(plan.calls).map((x) => [x[1], x[2].entity_id]), [
@@ -173,6 +178,10 @@ test("a quick action every zone already took shows as pressed, and does nothing"
     "select.salon_radiateur_fil_pilote": { state: "eco" },
   });
   const c = card({}, hass);
+  // The button of the orders says the one every zone is on.
+  assert.match(html(c), /class="zoom orders"[^>]*title="All zones · Eco"[^>]*aria-expanded="false"/);
+  assert.doesNotMatch(html(c), /data-action="order"/);
+  ordering(c);
   assert.match(html(c), /class="act on" data-action="order" data-value="eco"[^>]*aria-pressed="true" disabled/);
   assert.match(html(c), /class="act" data-action="order" data-value="comfort"[^>]*aria-pressed="false">/);
   click(c, { action: "order", value: "eco" }, { disabled: true });
@@ -182,13 +191,24 @@ test("a quick action every zone already took shows as pressed, and does nothing"
 test("a tap on a zone unfolds the full card on it, opens its more-info dialog, or does nothing", () => {
   const c = card();
   click(c, { action: "open", zone: "1" }, { tagName: "DIV" });
-  assert.equal(c._zoomed, true);
   assert.equal(c._zone, 1);
-  assert.match(html(c), /role="tab"/);
-  assert.match(html(c), /Window open/);
-  // The detail button brings the overview back.
-  click(c, { action: "zoom" });
-  assert.match(html(c), /class="overview"/);
+  // Under the header, the tiles staying in place, its own marked.
+  assert.match(html(c), /class="ovpanel"[\s\S]*<div class="ovhead"><b>Bedroom<\/b>/);
+  assert.match(html(c), /class="stepper"/);
+  assert.equal(tiles(c).length, 4);
+  assert.match(html(c), /class="tile on alert sel"/);
+  // Its button, a second tap on the tile, Escape or a click elsewhere fold it back.
+  for (const close of [
+    () => click(c, { action: "fold" }),
+    () => click(c, { action: "open", zone: "1" }),
+    () => c._onKey({ key: "Escape", stopPropagation() {} }),
+    () => c._dismiss.tap({ composedPath: () => [] }),
+  ]) {
+    if (!c._opened) click(c, { action: "open", zone: "1" });
+    assert.match(html(c), /class="ovpanel"/);
+    close();
+    assert.doesNotMatch(html(c), /class="ovpanel"/);
+  }
   const m = card({ detail: "more-info" });
   click(m, { action: "open", zone: "3" }, { tagName: "DIV" });
   assert.equal(m.events.at(-1).type, "hass-more-info");
@@ -223,7 +243,7 @@ test("the overview editor leaves defaults out and keeps an empty list of quick a
   e.setConfig({ type: "custom:heating-overview-card" });
   e.hass = mockHass();
   const names = e._schema().flatMap((s) => (s.schema ? s.schema : [s]).map((x) => x.name));
-  for (const n of ["areas", "exclude_areas", "floors", "exclude_floors", "include", "exclude", "group_by", "sort", "detail", "columns", "compact", "zoom", "actions"]) assert.ok(names.includes(n), n);
+  for (const n of ["areas", "exclude_areas", "floors", "exclude_floors", "include", "exclude", "group_by", "sort", "detail", "columns", "compact", "actions"]) assert.ok(names.includes(n), n);
   // The full card a zone unfolds into: its options are offered too; `zones` stays YAML only.
   for (const n of ["show_controls", "show_sensors", "show_pilot_wire", "show_schedule", "collapsed", "banner", "illustration_theme"]) assert.ok(names.includes(n), n);
   assert.ok(!names.includes("zones"));
@@ -257,7 +277,7 @@ test("the overview is registered with the other cards", () => {
 
 test("overview tiles draw the zone's device, a zone's own icon kept", () => {
   assert.match(html(card()), /class="tbadge tpic"><div class="picture/);
-  assert.match(html(card({ zones: [{ entity: "climate.salon_thermostat", icon: "mdi:sofa" }] })), /class="tbadge"><ha-icon icon="mdi:sofa"/);
+  assert.match(html(card({ zones: [{ entity: "climate.salon_thermostat", icon: "mdi:sofa" }, "climate.chambre_vanne"] })), /class="tbadge"><ha-icon icon="mdi:sofa"/);
 });
 
 test("a Versatile Thermostat paused by auto start/stop reads Paused, keeps its target, and off turns it off for good (#40)", () => {
@@ -269,7 +289,7 @@ test("a Versatile Thermostat paused by auto start/stop reads Paused, keeps its t
   };
   const c = card({ actions: ["off"] }, hass);
   const h = html(c);
-  assert.match(h, /<div class="tname">Office<\/div><div class="ttemp"><b>17.2 °C<\/b><small>→ 19°<\/small><\/div><div class="tsub">Paused · Comfort<\/div>/);
+  assert.match(h, /<div class="tname">Office<\/div><div class="ttemp"><b>17.2 °C<\/b><\/div><div class="tsub">Paused · Comfort<\/div>/);
   const plan = c._plan("off", c._zonesNow.map((z) => c._model(z)));
   assert.ok(plain(plan.calls).some((x) => x[1] === "set_hvac_mode" && x[2].entity_id === "climate.bureau_thermostat" && x[2].hvac_mode === "off"));
   // Older releases say it at the root; a real off (another reason) stays Off.
@@ -297,9 +317,9 @@ test("a thermostat included into a found zone reads its own room temperature, no
 
 test("a tap on a stove unfolds its zone: the stove section is drawn inside the overview", () => {
   const c = card({ zones: [{ entity: "climate.poele_granules" }] });
-  assert.equal(c._zoomed, undefined);
+  assert.doesNotMatch(html(c), /class="ovpanel/);
   click(c, { action: "open", zone: "0" });
-  assert.equal(c._zoomed, true);
+  assert.match(html(c), /class="ovpanel alone"/);
   assert.match(html(c), /class="section stove"/);
   assert.match(html(c), /class="stile"/);
 });
@@ -408,4 +428,54 @@ test("native preheating keeps a single label and only confirmed overrides (#85)"
     assert.equal(html(c).includes("Override until"), state === "on");
     assert.doesNotMatch(html(c), /<span>Preheating<\/span>/);
   }
+});
+
+test("− and + on a tile set its target, but on a range, a compact tile or a card without controls", (t) => {
+  const c = card();
+  t.after(() => c.disconnectedCallback());
+  // The two thermostats that are on, not the pilot wire bathroom.
+  assert.equal((html(c).match(/class="tstep"/g) || []).length, 2);
+  assert.match(html(c), /data-action="temp" data-value="1" data-zone="1" title="[^"]*Bedroom"/);
+  const target = c._model(c._zonesNow[1]).target;
+  click(c, { action: "temp", value: "1", zone: "1" });
+  assert.equal(c._model(c._zonesNow[1]).target, target + 0.5);
+  assert.match(html(c), /<b class="pending">/);
+  c._cancelTarget();
+  for (const config of [{ compact: true }, { show_controls: false }, { hide_controls: ["target"] }]) assert.doesNotMatch(html(card(config)), /class="tstep"/);
+});
+
+test("under four zones, no summary nor floors: what heats comes first", () => {
+  const zones = ["climate.chambre_vanne", "climate.bureau_thermostat", "climate.salon_thermostat"];
+  const few = card({ zones });
+  assert.doesNotMatch(html(few), /class="stats"|class="gtitle"/);
+  assert.match(html(few), /class="tiles few"/);
+  assert.match(html(few), /class="sub"[^>]*>1 of 3 zones heating · Average /);
+  assert.equal(tiles(few).length, 3);
+  assert.match(html(card({ zones, show_summary: true, group_by: "floor" })), /class="stats"[\s\S]*class="gtitle"/);
+  assert.doesNotMatch(html(card({ show_summary: false })), /class="stats"/);
+});
+
+test("one zone: the header is its own, with its target, and no order for every zone", () => {
+  const c = card({ zones: ["climate.salon_thermostat"] });
+  assert.match(html(c), /class="lone"/);
+  assert.match(html(c), /class="banner/);
+  assert.match(html(c), /class="tstep"/);
+  assert.doesNotMatch(html(c), /class="(zoom orders|stats|tiles[^"]*)"/);
+  // Without the picture: the thermostat drawn in its place. An alert takes the place of the state.
+  const bare = html(card({ entities: ["climate.chambre_vanne"], illustration: false }));
+  assert.match(bare, /class="lone bare"/);
+  assert.match(bare, /class="tbadge tpic"/);
+  assert.match(bare, /class="stt">Window open</);
+  assert.doesNotMatch(bare, /chip warn/);
+});
+
+test("entities: these zones only, in this order, with all that was found about them", () => {
+  const entities = ["climate.bureau_thermostat", { entity: "climate.salon_thermostat", name: "Lounge", illustration: "stove" }, "select.salon_radiateur_fil_pilote", { entity: "climate.chambre_vanne", hidden: true }];
+  const c = card({ entities });
+  assert.deepEqual(tiles(c), ["Office", "Lounge"]);
+  assert.deepEqual([...c._zonesNow[1].pilots], ["select.salon_radiateur_fil_pilote"]);
+  assert.equal(c._zonesNow[1].illustration, "stove");
+  assert.ok(c._zonesNow[1].schedule);
+  assert.equal(hc.HeatingOverviewCard.takesEntities, true);
+  assert.deepEqual(tiles(card({ entities: ["climate.not_there"] })), []);
 });

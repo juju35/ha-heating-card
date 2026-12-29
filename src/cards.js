@@ -1483,12 +1483,13 @@ export class HeatingCard extends HTMLElement {
       .join("")}</div>`;
   }
 
-  _zoneBody(m) {
+  // `drawn`: the zone's device is in the header already.
+  _zoneBody(m, drawn = this._illustrated()) {
     const z = m.z;
     if (z.missing) return `<div class="empty">${svgIcon("alert")}${esc(`${this._t("not_found")}: ${z.entity || z.pilot_wire.join(", ")}`)}</div>`;
     const c = this._config;
     // The illustrated header draws the zone's device: the hero keeps the temperatures.
-    const pic = this._illustrated() ? "" : this._picture(m);
+    const pic = drawn ? "" : this._picture(m);
     const fires = c.show_fires !== false && m.online && (m.fireplace || (m.stove && !m.boiler && z.ent.flue_gas));
     // A fireplace's room temperature is the fires' second figure: no hero repeating it under the illustrated header.
     const hero = m.fireplace && fires && !pic && !m.chips.length ? "" : `<div class="hero" style="--hc-color:${m.color}">${pic}<div class="info">${this._heroInfo(m)}${m.chips.length ? `<div class="chips">${m.chips.join("")}</div>` : ""}</div></div>`;

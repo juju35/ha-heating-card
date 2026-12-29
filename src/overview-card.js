@@ -3,16 +3,17 @@
 // the zones, pilot wire and schedules of this card): a summary (zones heating, average room temperature from the
 // coldest to the warmest zone, average target, open windows, low batteries, pilot wire radiators per order), quick
 // actions for every zone (comfort, eco, frost protection, away, off) confirmed at the top of the card, and the zones
-// floor by floor, one tile each. A tap on a zone unfolds the full card on it (or opens its more-info dialog), the
-// detail button at the top right switches to the full card and back, and a click elsewhere brings the overview back.
+// floor by floor, one tile each, with − and + for its target. A tap on a zone unfolds its full card under the header, the
+// other tiles staying in place (or opens its more-info dialog), and a click elsewhere folds it back. Under four zones, the
+// tiles say it all: no summary nor floors, the zones that heat first. One zone is the card itself.
 import { esc, fmtNum, numOf, unavailable } from "./core.js";
 import { svgIcon } from "./icons.js";
 import { BOOST, HEAT, IDLE, PILOT_COLORS } from "./colors.js";
 import { PILOT_ICONS, PILOT_ORDER, presetKey } from "./presets-pilot-wire.js";
-import { BATTERY_LOW, CLIMATE_PRESET, CLIMATE_TURN_OFF } from "./feature-flags-timings.js";
+import { BATTERY_LOW, CLIMATE_PRESET, CLIMATE_TARGET, CLIMATE_TURN_OFF } from "./feature-flags-timings.js";
 import { areaIdOf, areaSensor, deviceName, nameOf, sharedDevices, zonesOf } from "./discovery.js";
-import { art, variantOf } from "./illustrations.js";
-import { OVERVIEW_STYLE } from "./styles.js";
+import { ILLUSTRATIONS, art, variantOf } from "./illustrations.js";
+import { FULL_STYLE, OVERVIEW_STYLE } from "./styles.js";
 import { HeatingCard, HeatingMiniCard, isOutside, watchOutside } from "./cards.js";
 
 export const OV_ORDERS = ["comfort", "eco", "frost", "away", "off"];
@@ -30,20 +31,34 @@ export const OV_DETAILS = ["card", "more-info", "none"];
 // After the confirmation closes, clicks on the card are ignored for this long: the second click of a double click on
 // Confirm would otherwise land on the tile under it.
 export const CONFIRM_GUARD = 400;
+// From this many zones on, the summary and the floors are worth their room (`show_summary` and `group_by` have the last word).
+export const OV_MANY = 4;
+// A zone of `entities`: its thermostat or its pilot wire radiator, alone or with options of its own.
+export const ovEntry = (e) => (typeof e === "string" ? { entity: e } : e && typeof e === "object" && e.entity ? e : null);
 export const listOf = (v) => [].concat(v ?? []).filter((x) => x != null && x !== "");
 
 export class HeatingOverviewCard extends HeatingMiniCard {
+  // For the list of the visual editor: this card, whose options have no default written there.
+  static tag = "heating-overview-card";
+  static defaults = {};
+
+  // A page that builds this card for a room can pass its thermostats in `entities`.
+  static get takesEntities() {
+    return true;
+  }
+
   static getConfigElement() {
     return document.createElement("heating-overview-card-editor");
   }
 
   constructor() {
     super();
-    // A tap elsewhere on the page closes the confirmation (as Cancel); Escape too.
+    // A tap elsewhere on the page closes the confirmation (as Cancel), the orders and the unfolded zone; Escape too.
     this._dismiss = watchOutside(
       (ev) => isOutside(this, ev),
       () => {
         if (this._confirm) this._closeConfirm();
+        else if (this._opened || this._ordering) this._fold();
       },
     );
     this._onEscape = (ev) => {
@@ -62,18 +77,26 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     super.disconnectedCallback();
     this._dismiss.off();
     window.removeEventListener?.("keydown", this._onEscape);
-    // Left with the confirmation open: closed, as Cancel.
+    // Left with the confirmation open: closed, as Cancel; the unfolded zone too.
     this._confirm = null;
+    this._opened = null;
+    this._ordering = false;
   }
 
   getCardSize() {
-    if (this._zoomed) return super.getCardSize();
     const n = this._zonesNow?.length || 1;
-    return 2 + (this._config?.show_summary === false ? 0 : 2) + Math.ceil(n / 2) * (this._config?.compact ? 1 : 2);
+    if (n === 1) return 3;
+    return 2 + (this._parts(n).summary ? 2 : 0) + Math.ceil(n / 2) * (this._config?.compact ? 1 : 2);
   }
 
   getGridOptions() {
     return { columns: 12, min_columns: 6, rows: "auto" };
+  }
+
+  // What `n` zones show: the summary and the floors from OV_MANY on, unless the config says otherwise.
+  _parts(n) {
+    const { show_summary: summary, group_by: by } = this._config || {};
+    return { summary: summary ?? n >= OV_MANY, floors: by ? by !== "none" : n >= OV_MANY };
   }
 
   // ── Zones: found (or `zones`), less `exclude`, plus `include`, kept by area and floor ──
@@ -109,7 +132,8 @@ export class HeatingOverviewCard extends HeatingMiniCard {
         })
         .filter((z) => z.entity || z.pilot_wire.length);
     }
-    for (const id of listOf(c.include)) {
+    const own = (Array.isArray(c.entities) ? c.entities : []).map(ovEntry).filter(Boolean);
+    for (const id of [...listOf(c.include), ...own.map((e) => e.entity)]) {
       if (id === c.program_entity || !h.states[id] || ex.has(id) || zones.some((z) => z.entity === id || z.pilot_wire.includes(id))) continue;
       const area = areaIdOf(h, id);
       const home = area && zones.find((z) => z.area === area);
@@ -124,6 +148,15 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       }
       else zones.push({ entity: id, pilot_wire: [], area, ...(home ? { name: nameOf(h, id) } : {}) });
     }
+    // `entities`: these zones only, in this order, with what was found about each and the options given here.
+    if (own.length) {
+      const all = zones;
+      zones = [];
+      for (const { entity, hidden, ...more } of own) {
+        const z = all.find((x) => x.entity === entity || x.pilot_wire.includes(entity));
+        if (z && !hidden && !zones.some((x) => x.from === z)) zones.push({ ...z, ...more, from: z });
+      }
+    }
     const areas = listOf(c.areas);
     const floors = listOf(c.floors);
     const exAreas = listOf(c.exclude_areas);
@@ -136,6 +169,10 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     // Meters no longer shown (a radiator left out, a registry change) are no longer asked for.
     const meters = new Set(out.flatMap((r) => Object.values(r.pilot_energy || {})));
     this._energyForget((s) => !meters.has(s));
+    // The commands of the unfolded zone are the full card's, which acts on the zone selected.
+    const open = this._opened ? out.findIndex((z) => this._keyOf(z) === this._opened) : -1;
+    if (open < 0) this._opened = null;
+    this._zone = Math.max(0, open);
     return out;
   }
 
@@ -203,21 +240,92 @@ export class HeatingOverviewCard extends HeatingMiniCard {
   }
 
   _render(zones) {
-    if (this._zoomed || !zones.length) return HeatingCard.prototype._render.call(this, zones);
+    if (!zones.length) return this._empty();
     const c = this._config;
     const models = zones.map((z) => this._model(z));
     for (const m of models) m.alerts = this._alertsOf(m);
+    const lone = models.length === 1;
+    const parts = this._parts(models.length);
     const summary = this._summary(models);
-    const parts = [this._header(c.title || c.name || this._t("title"), summary.sub, summary, this._focus(models))];
+    const opened = this._opened ? models[this._zone] : null;
+    const html = [];
+    if (lone) html.push(this._lone(models[0], summary));
+    else {
+      const temps = models.filter((m) => m.cur != null);
+      const avg = !parts.summary && temps.length ? `${this._t("ov_average")} ${this._temp(temps.reduce((x, m) => x + m.cur, 0) / temps.length)}` : "";
+      this._orders = c.show_actions === false ? [] : listOf(c.actions ?? OV_DEFAULT_ACTIONS).filter((o) => OV_ORDERS.includes(o)).map((o) => [o, this._plan(o, models)]);
+      html.push(this._header(c.title || c.name || this._t("title"), [summary.sub, avg].filter(Boolean).join(" · "), summary, this._focus(models)));
+      if (this._ordering && this._orders.length) html.push(this._actions());
+    }
+    if (opened) html.push(this._panel(opened, lone));
     const program = c.program_entity && this._st(c.program_entity);
     if (program && !unavailable(program) && program.state) {
-      parts.push(`<div class="chips">${this._chip("calendar", `${this._t("ed_program_entity")} · ${program.state}`)}</div>`);
+      html.push(`<div class="chips">${this._chip("calendar", `${this._t("ed_program_entity")} · ${program.state}`)}</div>`);
     }
-    if (c.show_summary !== false) parts.push(this._stats(models));
-    if (c.show_actions !== false) parts.push(this._actions(models));
-    parts.push(this._groups(models));
-    const confirm = this._confirm ? this._confirmHtml(models) : "";
-    return `${this._styles(summary.color, OVERVIEW_STYLE)}<ha-card class="overview${confirm ? " dialog-open" : ""}">${parts.join("")}${confirm}</ha-card>`;
+    if (!lone) {
+      if (parts.summary) html.push(this._stats(models));
+      html.push(this._groups(models, parts.floors));
+    }
+    const confirm = this._confirm && !lone ? this._confirmHtml(models) : "";
+    const cls = `overview${confirm || this._timer ? " dialog-open" : ""}`;
+    return `${this._styles(summary.color, `${opened ? FULL_STYLE : ""}${OVERVIEW_STYLE}`)}<ha-card class="${cls}">${html.join("")}${confirm}${this._timerHtml()}</ha-card>`;
+  }
+
+  // What tells a zone from the others, whatever its place.
+  _keyOf(z) {
+    return this._mainEntity(z) || z.name;
+  }
+
+  // The button of the orders for every zone, at the top right: the order every zone is on, else a house.
+  _zoomButton() {
+    if (!this._orders?.length || this._zonesNow?.length < 2) return "";
+    const now = this._orders.find(([, plan]) => plan.zones.length && !plan.calls.length)?.[0];
+    const label = esc([this._t("ov_actions"), now && this._t(`p_${now}`)].filter(Boolean).join(" · "));
+    return `<button class="zoom orders" data-action="orders" style="--ac:${now ? OV_COLORS[now] : "currentColor"}" title="${label}" aria-label="${label}" aria-expanded="${!!this._ordering}">${svgIcon(now ? OV_ICONS[now] : "home")}</button>`;
+  }
+
+  // The target of a thermostat on its tile, a button on each side; nothing for a range, or a target set elsewhere.
+  _tileStep(m, i) {
+    const { z } = m;
+    if (this._config.show_controls === false || !m.online || !z.id || m.range || !this._showTarget(m) || this._hidden(z, "target")) return "";
+    if (!m.extTarget && !((this._st(z.id).attributes.supported_features || 0) & CLIMATE_TARGET)) return "";
+    const btn = (dir, key, icon, off) => {
+      const text = esc(`${this._t(key)} · ${z.name}`);
+      return `<button class="round" data-action="temp" data-value="${dir}" data-zone="${i}" title="${text}" aria-label="${text}"${off ? " disabled" : ""}>${svgIcon(icon)}</button>`;
+    };
+    const sent = this._pending && [z.id, z.target_entity].includes(this._pending.entity);
+    return `<div class="tstep">${btn("-1", "temp_down", "minus", m.target <= m.min)}<b class="${sent ? "pending" : ""}">${esc(`${fmtNum(this._locale(), m.target)}°`)}</b>${btn("1", "temp_up", "plus", m.target >= m.max)}</div>`;
+  }
+
+  // One zone: the header is its own, with its target; an alert takes the place of its state.
+  _lone(m, summary) {
+    const c = this._config;
+    const { z } = m;
+    const title = c.title || c.name || z.name;
+    if (z.missing) return `${this._header(title, "", summary, m)}${this._zoneBody(m)}`;
+    const alert = m.alerts[0];
+    const sum = alert ? { ...summary, status: alert[1], color: "var(--hc-warn)", heating: false } : summary;
+    const banner = this._illustrated();
+    const temp = !banner && m.cur != null ? this._temp(m.cur) : "";
+    const sub = [title !== z.name ? z.name : "", temp, alert ? m.status : m.radiatorHeat ? m.thermoStatus : "", m.pilot ? "" : m.presetText, m.fireSub].filter(Boolean).join(" · ");
+    const label = esc([z.name, m.cur != null ? this._temp(m.cur) : "", sum.status].filter(Boolean).join(", "));
+    const hit = c.detail === "none" ? "" : `<button class="ovhit" data-action="open" data-zone="0" aria-expanded="${!!this._opened}" aria-label="${label}" title="${esc(z.name)}"></button>`;
+    const head = banner
+      ? this._header(title, sub, sum, m)
+      : `<div class="header" style="--hc-color:${sum.color}">${this._tileLook(m, this._zoneIconOf(m))}</div><div class="titles"><div class="trow"><div class="name">${esc(title)}</div>` +
+        `<span class="st${sum.heating ? " heating" : ""}" title="${esc(sum.status)}" role="status"><span class="dot"></span><span class="stt">${esc(sum.status)}</span></span></div>` +
+        `${sub ? `<div class="sub" title="${esc(sub)}">${esc(sub)}</div>` : ""}</div></div>`;
+    // Unfolded, the full card has them.
+    const step = this._opened ? "" : this._tileStep(m, 0);
+    const more = this._opened ? "" : this._tileMore(m, alert ? 1 : 0);
+    return `<div class="lone${banner ? "" : " bare"}" style="--zc:${m.color}"><div class="lhead">${head}${hit}</div>${step}</div>${more ? `<div class="tmore">${more}</div>` : ""}`;
+  }
+
+  // The full card of a zone, unfolded under the header.
+  _panel(m, lone) {
+    const close = esc(this._t("ov_close"));
+    const head = lone ? "" : `<div class="ovhead"><b>${esc(m.z.name)}</b><span class="st${m.heating ? " heating" : ""}"><span class="dot"></span><span class="stt">${esc(m.status)}</span></span></div>`;
+    return `<div class="ovpanel${lone ? " alone" : ""}" style="--hc-color:${m.color}">${head}<button class="ovclose" data-action="fold" title="${close}" aria-label="${close}">${svgIcon("close")}</button>${this._zoneBody(m, lone && this._illustrated())}</div>`;
   }
 
   _stat(icon, color, label, value, sub, cls = "", title = "") {
@@ -288,12 +396,9 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     return `<div class="stats">${stats.join("")}</div>${counts.length ? `<div class="counts">${counts.join("")}</div>` : ""}`;
   }
 
-  _actions(models) {
-    const orders = listOf(this._config.actions ?? OV_DEFAULT_ACTIONS).filter((o) => OV_ORDERS.includes(o));
-    if (!orders.length) return "";
+  _actions() {
     const label = this._t("ov_actions");
-    const buttons = orders.map((o) => {
-      const plan = this._plan(o, models);
+    const buttons = this._orders.map(([o, plan]) => {
       // Every zone it reaches already there: shown as the home's current order.
       const done = plan.zones.length > 0 && !plan.calls.length;
       const text = this._t(`p_${o}`);
@@ -303,10 +408,10 @@ export class HeatingOverviewCard extends HeatingMiniCard {
   }
 
   // The zones by floor (in the floor registry's level order, the areas without floor last), or all together.
-  _groups(models) {
+  _groups(models, floored) {
     const c = this._config;
     const h = this._hass;
-    const sort = OV_SORTS.includes(c.sort) ? c.sort : "area";
+    const sort = OV_SORTS.includes(c.sort) ? c.sort : models.length < OV_MANY && !c.entities?.length ? "state" : "area";
     const sorted = models.map((m, i) => ({ m, i }));
     if (sort === "name") sorted.sort((a, b) => a.m.z.name.localeCompare(b.m.z.name, this._locale()));
     else if (sort === "temperature") sorted.sort((a, b) => (a.m.cur ?? Number.POSITIVE_INFINITY) - (b.m.cur ?? Number.POSITIVE_INFINITY));
@@ -316,7 +421,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       const f = h.areas?.[m.z.area]?.floor_id;
       return f && floors[f] ? f : null;
     };
-    const byFloor = c.group_by !== "none" && sorted.some((x) => floorOf(x.m));
+    const byFloor = floored && sorted.some((x) => floorOf(x.m));
     let groups = [[null, sorted]];
     if (byFloor) {
       const ids = [...new Set(sorted.map((x) => floorOf(x.m)))];
@@ -325,7 +430,10 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       groups = ids.map((f) => [f, sorted.filter((x) => floorOf(x.m) === f)]);
     }
     const cols = Number(c.columns) > 0 ? Math.min(6, Math.round(Number(c.columns))) : 0;
-    const tilesCls = ["tiles", c.compact ? "compact" : "", cols ? "fixed" : ""].filter(Boolean).join(" ");
+    const few = !cols && !c.compact && models.length < OV_MANY;
+    const whole = few && !byFloor && models.length === 3 ? (sorted.find((x) => x.m.heating) || sorted.at(-1)).m : null;
+    if (whole) whole.whole = true;
+    const tilesCls = ["tiles", c.compact ? "compact" : "", cols ? "fixed" : few ? "few" : ""].filter(Boolean).join(" ");
     const html = groups
       .map(([f, items]) => {
         const title = byFloor ? this._groupTitle(f == null ? this._t("ov_other") : floors[f].name, items.map((x) => x.m)) : "";
@@ -358,12 +466,37 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       m.pilot ? `pw-${m.pilot}` : "",
       m.online ? "" : "na",
       m.alerts.length ? "alert" : "",
+      this._opened && this._opened === this._keyOf(z) ? "sel" : "",
+      m.whole ? "whole" : "",
     ].filter(Boolean);
-    const icon = this._zoneIcon(m, m.heating ? "fire" : m.pilot ? PILOT_ICONS[m.pilot] : m.on ? "radiator" : "radiator_off");
+    const icon = this._zoneIconOf(m);
+    const step = c.compact ? "" : this._tileStep(m, i);
     const temp = m.cur != null ? `<b>${esc(this._temp(m.cur))}</b>` : "";
-    const target = this._showTarget(m) ? `<small>→ ${esc(m.range ? this._targetText(m) : `${fmtNum(loc, m.target)}°`)}</small>` : "";
+    const target = this._showTarget(m) && !step ? `<small>→ ${esc(m.range ? this._targetText(m) : `${fmtNum(loc, m.target)}°`)}</small>` : "";
     const status = [m.status, m.presetText && !m.pilot ? m.presetText : ""].filter(Boolean).join(" · ");
-    const more = m.alerts.map(([ic, text, entity, , title]) => this._chip(ic, text, "warn", entity, title));
+    const heat = cls.includes("active") ? '<svg class="heat" viewBox="0 0 30 44" aria-hidden="true"><path d="M6 40q-2.5-3 0-6t0-6"/><path d="M15 40q-2.5-3 0-6t0-6"/><path d="M24 40q-2.5-3 0-6t0-6"/></svg>' : "";
+    const open = c.detail !== "none";
+    // The button of the zone lies under its − and +: a button holds no other.
+    const label = `${z.name}: ${[m.cur != null ? this._temp(m.cur) : "", m.scheduledText && this._targetText(m), status, m.targetNotice, m.scheduledText, m.preheatingText, m.overrideText, ...m.alerts.map((a) => a[1])].filter(Boolean).join(", ")}`;
+    return (
+      `<div class="${cls.join(" ")}" style="--zc:${m.color}"${open ? "" : ` role="group" aria-label="${esc(label)}"`}>${heat}` +
+      `${open ? `<button class="ovhit" data-action="open" data-zone="${i}" aria-label="${esc(label)}"${c.detail === "more-info" ? "" : ` aria-expanded="${cls.includes("sel")}"`}></button>` : ""}` +
+      `${this._tileLook(m, icon)}${c.compact && m.alerts.length ? '<span class="adot"></span>' : ""}</div>` +
+      `<span class="sdot${m.alerts.length ? " warn" : m.online && (m.on || m.heating) ? " on" : ""}" aria-hidden="true"></span>` +
+      `<div class="tname">${esc(z.name)}</div><div class="ttemp${m.scheduledText ? " compare" : ""}">${temp}${target}</div><div class="tsub">${esc(status)}</div>` +
+      `${step}<div class="tmore">${this._tileMore(m)}</div></div>`
+    );
+  }
+
+  _zoneIconOf(m) {
+    return this._zoneIcon(m, m.heating ? "fire" : m.pilot ? PILOT_ICONS[m.pilot] : m.on ? "radiator" : "radiator_off");
+  }
+
+  // What needs a look in a zone (but the alerts said elsewhere), then its radiators, its notices, its energy and its schedule.
+  _tileMore(m, from = 0) {
+    const { z } = m;
+    const c = this._config;
+    const more = m.alerts.slice(from).map(([ic, text, entity, , title]) => this._chip(ic, text, "warn", entity, title));
     // The pilot wire radiators of a zone, each in the color of its order (a zone's only radiator already sets its state).
     if (c.show_pilot_wire !== false && z.pilots.length && (z.id || z.pilots.length > 1)) {
       const icons = z.pilots.map((id) => {
@@ -386,16 +519,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       const s = this._scheduleState(z.schedule);
       more.push(`<span class="tline" title="${esc(`${this._t("schedule")} · ${s.text}`)}">${svgIcon("calendar")}<span>${esc(s.text)}</span></span>`);
     }
-    const heat = cls.includes("active") ? '<svg class="heat" viewBox="0 0 30 44" aria-hidden="true"><path d="M6 40q-2.5-3 0-6t0-6"/><path d="M15 40q-2.5-3 0-6t0-6"/><path d="M24 40q-2.5-3 0-6t0-6"/></svg>' : "";
-    const open = c.detail !== "none";
-    const label = `${z.name}: ${[m.cur != null ? this._temp(m.cur) : "", m.scheduledText && this._targetText(m), status, m.targetNotice, m.scheduledText, m.preheatingText, m.overrideText, ...m.alerts.map((a) => a[1])].filter(Boolean).join(", ")}`;
-    return (
-      `<div class="${cls.join(" ")}" style="--zc:${m.color}"${open ? ` role="button" tabindex="0" data-action="open" data-zone="${i}"` : ""} aria-label="${esc(label)}">${heat}` +
-      `${this._tileLook(m, icon)}${c.compact && m.alerts.length ? '<span class="adot"></span>' : ""}</div>` +
-      `<span class="sdot${m.alerts.length ? " warn" : m.online && (m.on || m.heating) ? " on" : ""}" aria-hidden="true"></span>` +
-      `<div class="tname">${esc(z.name)}</div><div class="ttemp${m.scheduledText ? " compare" : ""}">${temp}${target}</div><div class="tsub">${esc(status)}</div>` +
-      `<div class="tmore">${more.join("")}</div></div>`
-    );
+    return more.join("");
   }
 
   // The zone's own device drawn small (wall thermostat, radiator or valve, with its animations), as the tiles of the
@@ -440,6 +564,15 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       ev.stopPropagation();
       return this._openConfirm(el.dataset.value, ev.detail === 0);
     }
+    if (el?.dataset.action === "orders") {
+      ev.stopPropagation();
+      this._ordering = !this._ordering;
+      return this._refresh();
+    }
+    if (el?.dataset.action === "fold") {
+      ev.stopPropagation();
+      return this._fold(ev.detail === 0);
+    }
     if (el?.dataset.action === "open") {
       ev.stopPropagation();
       const z = this._zonesNow?.[Number(el.dataset.zone)];
@@ -449,9 +582,30 @@ export class HeatingOverviewCard extends HeatingMiniCard {
         if (id) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
         return;
       }
-      return this._selectZone(Number(el.dataset.zone));
+      const key = this._keyOf(z);
+      if (this._opened === key) return this._fold();
+      this._opened = key;
+      this._refresh();
+      return this.shadowRoot.querySelector(".ovpanel")?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
     }
     return super._onClick(ev);
+  }
+
+  // The unfolded zone and the orders closed; from the keyboard, the focus goes back to the zone.
+  _fold(keyboard) {
+    const zone = this._zone;
+    this._opened = null;
+    this._ordering = false;
+    this._refresh();
+    if (keyboard) this.shadowRoot.querySelector(`.ovhit[data-zone="${zone}"]`)?.focus({ preventScroll: true });
+  }
+
+  _onKey(ev) {
+    if (ev.key === "Escape" && !this._timer && !this._confirm && (this._opened || this._ordering)) {
+      ev.stopPropagation();
+      return this._fold(true);
+    }
+    return super._onKey(ev);
   }
 
   // Opened from the keyboard (Enter / Space: no click count), the focus goes to Confirm.
@@ -464,6 +618,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
 
   _closeConfirm() {
     this._confirm = null;
+    this._ordering = false;
     this._confirmClosed = Date.now();
     window.removeEventListener?.("keydown", this._onEscape);
     this._refresh();
@@ -473,5 +628,34 @@ export class HeatingOverviewCard extends HeatingMiniCard {
   _applyOrder(order) {
     const models = (this._zonesNow || []).map((z) => this._model(z));
     for (const call of this._plan(order, models).calls) this._call(...call);
+  }
+
+  // ── For the list of the visual editor: the zones, each by its thermostat or its first radiator ──
+  _found() {
+    return this._zones().map((z) => this._mainEntity(z)).filter(Boolean);
+  }
+
+  _collect() {
+    return this._found().map((entity) => ({ conf: { entity } }));
+  }
+
+  _sort() {
+    return this._config.sort || "area";
+  }
+
+  _item(conf) {
+    const z = this._zones().find((x) => x.id === conf.entity || x.pilots.includes(conf.entity)) || this._resolve({ entity: conf.entity, pilot_wire: [] }, 0);
+    const m = this._model({ ...z, ...conf, index: `e${z.index}` });
+    const look = variantOf(this._hass, z.id, conf.illustration);
+    return { model: { ...m, on: true, heating: true }, fullName: z.name, kindName: this._t(`ill_${look}`), pic: this._drawn({ ...m, on: true, heating: true }, look) };
+  }
+
+  _drawn(m, look) {
+    return `<div class="picture running" style="--hc-color:${HEAT}">${art(look, m, `${this._uid}-${look}`)}</div>`;
+  }
+
+  // The nine drawings, to choose from.
+  _choices(item) {
+    return ILLUSTRATIONS.map((value) => ({ option: "illustration", value, label: this._t(`ill_${value}`), art: this._drawn(item.model, value) }));
   }
 }

@@ -5,7 +5,9 @@ import { PILOT_ORDER } from "./presets-pilot-wire.js";
 import { ZONE_KEYS, normZone, zonesOf } from "./discovery.js";
 import { ILLUSTRATIONS } from "./illustrations.js";
 import { DEFAULT_COLLAPSED } from "./cards.js";
-import { OV_DEFAULT_ACTIONS, OV_DETAILS, OV_ORDERS, OV_SORTS } from "./overview-card.js";
+import { HeatingOverviewCard, OV_DEFAULT_ACTIONS, OV_DETAILS, OV_MANY, OV_ORDERS, OV_SORTS } from "./overview-card.js";
+import { ovEditor } from "./overview-editor.js";
+import { ART_STYLE } from "./styles.js";
 import { ROOM_TYPES } from "./room-scene.js";
 
 const scheduleFields = () => [
@@ -212,14 +214,64 @@ export class HeatingMiniCardEditor extends HeatingCardEditor {
   }
 }
 
+// The zones of the overview in a list: their order, their drawing among the nine the card knows, hidden with their eye
+// (written in `entities`).
+export const HeatingZonesEditor = ovEditor({
+  card: HeatingOverviewCard,
+  domains: ["climate", "select", "switch"],
+  options: ["illustration"],
+  choices: (card, item) => card._choices(item),
+  fields: () => [],
+  // The drawings hold still.
+  styles: `${ART_STYLE} .picture, .picture * { animation: none !important; } .picture { width: 36px; height: 42px; }`,
+});
+
 // The overview's editor: which zones (areas, floors, entities to add or leave out), how they are grouped and sorted,
 // what a tap on a zone does, the parts shown and the quick actions offered.
 export class HeatingOverviewCardEditor extends HeatingCardEditor {
+  // The summary and the floors are shown by themselves from OV_MANY zones on.
+  _many() {
+    if (!this._hass || !this._config) return true;
+    const probe = (this._probe ||= document.createElement(HeatingOverviewCard.tag));
+    probe.setConfig(this._config);
+    probe._hass = this._hass;
+    return probe._zones().length >= OV_MANY;
+  }
+
+  connectedCallback() {
+    this._render();
+  }
+
+  // The form, then the list of the zones.
+  _render() {
+    super._render();
+    if (!this._form) return;
+    const tr = (k) => t(this._hass, this._config, k);
+    this._form.computeHelper = (s) => {
+      const key = `ed_${s.name}_helper`;
+      const txt = tr(key);
+      return s.name === "zoom" || txt === key ? undefined : txt;
+    };
+    if (!this.isConnected) return;
+    if (!this._zones) {
+      this._zones = document.createElement("heating-overview-zones-editor");
+      this._zones.addEventListener("config-changed", (ev) => {
+        ev.stopPropagation();
+        this._config = ev.detail.config;
+        this._render();
+        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true }));
+      });
+      this.appendChild(this._zones);
+    }
+    this._zones.setConfig(this._config);
+    this._zones.hass = this._hass;
+  }
+
   _defaults() {
     return {
       show_title: true,
       show_subtitle: true,
-      show_summary: true,
+      show_summary: this._many(),
       show_actions: true,
       show_alerts: true,
       show_pilot_wire: true,
@@ -231,9 +283,8 @@ export class HeatingOverviewCardEditor extends HeatingCardEditor {
       show_options: true,
       show_sensors: true,
       compact: false,
-      zoom: true,
-      group_by: "floor",
-      sort: "area",
+      group_by: this._many() ? "floor" : "none",
+      sort: this._many() || this._config?.entities?.length ? "area" : "state",
       detail: "card",
       actions: OV_DEFAULT_ACTIONS,
     };
@@ -285,17 +336,6 @@ export class HeatingOverviewCardEditor extends HeatingCardEditor {
       data[`zone_${i}`] = { override_until, override_active, scheduled_temperature, preheating_active, frost_preset };
     });
     return data;
-  }
-
-  _render() {
-    super._render();
-    if (!this._form) return;
-    const tr = (k) => t(this._hass, this._config, k);
-    this._form.computeHelper = (s) => {
-      const key = s.name === "zoom" ? "ed_ov_zoom_helper" : `ed_${s.name}_helper`;
-      const txt = tr(key);
-      return txt === key ? undefined : txt;
-    };
   }
 
   // The config from the form: options left at their default, and emptied ones, are left out (an empty list of quick
