@@ -51,6 +51,8 @@ export default {
   p_boost: "Boost",
   p_home: "Otthon",
   p_sleep: "Alvás",
+  p_vacation: "Vakáció",
+  p_bedtime: "Lefekvés",
   p_activity: "Aktivitás",
   p_schedule: "Ütemezés",
   sch_on_until: "Be {time}-ig",

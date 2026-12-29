@@ -51,6 +51,8 @@ export default {
   p_boost: "Boost",
   p_home: "Acasă",
   p_sleep: "Somn",
+  p_vacation: "Vacanță",
+  p_bedtime: "Ora de culcare",
   p_activity: "Activitate",
   p_schedule: "Program",
   sch_on_until: "Activ până la {time}",

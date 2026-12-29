@@ -51,6 +51,8 @@ export default {
   p_boost: "Boost",
   p_home: "W domu",
   p_sleep: "Sen",
+  p_vacation: "Wakacje",
+  p_bedtime: "Pora snu",
   p_activity: "Aktywność",
   p_schedule: "Harmonogram",
   sch_on_until: "Włączony do {time}",

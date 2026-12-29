@@ -2,7 +2,7 @@
 import { esc, fmtNum, humanize, intlLocale, kwhOf, lang, numOf, priceOf, t, unavailable } from "./core.js";
 import { svgIcon } from "./icons.js";
 import { BOOST, HEAT, IDLE, MODE_COLORS, MODE_ICONS, PILOT_COLORS } from "./colors.js";
-import { COMFORT_TAGS, PILOT_ICONS, PILOT_ORDER, pilotMode, presetIcon, presetKey } from "./presets-pilot-wire.js";
+import { COMFORT_TAGS, PILOT_ICONS, PILOT_ORDER, pilotMode, presetIcon, presetKey, presetWord } from "./presets-pilot-wire.js";
 import { BATTERY_LOW, CLIMATE_FAN_MODE, ENERGY_RETRY, ENERGY_TTL, LEVEL_WAIT, CLIMATE_PRESET, CLIMATE_RANGE, CLIMATE_SWING, CLIMATE_SWING_HORIZONTAL, CLIMATE_TARGET, CLIMATE_TARGET_HUMIDITY, CLIMATE_TURN_OFF, TEMP_DEBOUNCE, TEMP_SETTLE } from "./feature-flags-timings.js";
 import { AGUA_IOT, BOILERS, FIRES, FUEL_LOW, PRESSURE_LOW, ROLES, STOVE_STEPS, areaName, deviceEntities, deviceName, deviceOf, isFanOnly, nameOf, pilotEnergyOf, pilotPowerOf, roleFor, sharedDevices, roleOf, stateCount, stovePhase, switchInfo, NO_WATCH, watchOf, zonesOf } from "./discovery.js";
 import { SCHEDULES, chauffageKey, chauffageThermostat, fetchWeek, isPlan, isScheduler, ownWeek, weekNow } from "./schedules.js";
@@ -1271,7 +1271,7 @@ export class HeatingCard extends HTMLElement {
   }
 
   _presetLabel(id, preset) {
-    const k = presetKey(preset);
+    const k = presetWord(preset);
     if (k) return this._t(`p_${k}`);
     const st = this._st(id);
     const ha = st && this._hass.formatEntityAttributeValue?.(st, "preset_mode", preset);

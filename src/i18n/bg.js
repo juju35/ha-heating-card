@@ -51,6 +51,8 @@ export default {
   p_boost: "Усилване",
   p_home: "Вкъщи",
   p_sleep: "Сън",
+  p_vacation: "Ваканция",
+  p_bedtime: "Време за сън",
   p_activity: "Активност",
   p_schedule: "График",
   sch_on_until: "Включено до {time}",
