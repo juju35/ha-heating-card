@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.28.1 - 2026-12-29
+
+### Fixes
+- The *vacation* and *going to sleep* presets have their own words, in every language: they read *Away* and *Sleep*, as the presets beside them.
+- The temperature of the header stays readable over the furniture of a room (`room_type`).
+
 ## 1.28.0 - 2026-12-29
 
 ### Features

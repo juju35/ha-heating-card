@@ -1703,3 +1703,12 @@ test("room_type: another room behind the device, but for a heated floor", () => 
   assert.doesNotMatch(banner({ room_type: "none" }), /<svg class="room-furniture"/);
   assert.match(banner({ entity: "climate.plancher_sejour", room_type: "kitchen" }), /class="banner w-floor/);
 });
+
+test("vacation and going to sleep have their own words, and still act as away and sleep", () => {
+  for (const [preset, word, key] of [["vacation", "vacation", "away"], ["Holiday", "vacation", "away"], ["away", "away", "away"], ["going_to_sleep", "bedtime", "sleep"], ["sleep", "sleep", "sleep"], ["eco", "eco", "eco"], ["comfort_-1", "comfort_1", "comfort_1"]]) {
+    assert.equal(hc.presetWord(preset), word, preset);
+    assert.equal(hc.presetKey(preset), key, preset);
+    for (const lang of Object.keys(hc.STRINGS)) assert.ok(hc.STRINGS[lang][`p_${word}`], `${lang} ${word}`);
+  }
+  for (const [lang, s] of Object.entries(hc.STRINGS)) assert.ok(s.p_vacation !== s.p_away && s.p_bedtime !== s.p_sleep, lang);
+});

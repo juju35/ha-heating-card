@@ -51,6 +51,8 @@ export default {
   p_boost: "Boost",
   p_home: "Στο σπίτι",
   p_sleep: "Ύπνος",
+  p_vacation: "Διακοπές",
+  p_bedtime: "Ώρα ύπνου",
   p_activity: "Δραστηριότητα",
   p_schedule: "Πρόγραμμα",
   sch_on_until: "Ενεργό έως {time}",

@@ -37,6 +37,15 @@ export const presetKey = (p) => {
   if (/manual|manuel/.test(s)) return "manual";
   return null;
 };
+// The two presets some thermostats have beside « away » and « sleep », which they act as: their own words, or two buttons
+// would read the same.
+export const presetWord = (p) => {
+  const s = String(p ?? "").toLowerCase();
+  if (pilotMode(s)) return presetKey(p);
+  if (/vacation|holiday|vacances/.test(s)) return "vacation";
+  if (/going.?to.?sleep|bed.?time|coucher/.test(s)) return "bedtime";
+  return presetKey(p);
+};
 // Icon of a climate preset (Home Assistant's own ones, the frost protection and schedule of radiator valves).
 export const presetIcon = (p) => {
   const k = presetKey(p);

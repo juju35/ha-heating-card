@@ -51,6 +51,8 @@ export default {
   p_boost: "Boost",
   p_home: "Doma",
   p_sleep: "Spanje",
+  p_vacation: "Dopust",
+  p_bedtime: "Čas za spanje",
   p_activity: "Aktivnost",
   p_schedule: "Urnik",
   sch_on_until: "Vklopljeno do {time}",

@@ -390,6 +390,9 @@ export const BANNER_STYLE = `${ROOM_STYLE}
   .bcur { font: 700 13px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--bc); }
   .btgt { font: 500 7.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #5c6470; }
   .night .btgt { fill: #c3cfde; }
+  /* Over the furniture of a room, the readout keeps an edge of its own */
+  .in-room :is(.bcur, .btgt) { paint-order: stroke; stroke: rgba(255, 255, 255, .85); stroke-width: 3px; stroke-linejoin: round; }
+  .in-room.night :is(.bcur, .btgt) { stroke: rgba(22, 24, 34, .8); }
   .bhalo { opacity: .2; animation: hcb-glow 3.2s ease-in-out infinite; }
   .night .bhalo { opacity: .16; }
   .bleaf { fill: #43a047; opacity: .85; transform-box: fill-box; transform-origin: 30% 100%; animation: hcb-sway 4s ease-in-out infinite; }

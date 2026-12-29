@@ -51,6 +51,8 @@ export default {
   p_boost: "Boost",
   p_home: "Mājās",
   p_sleep: "Miegs",
+  p_vacation: "Atvaļinājums",
+  p_bedtime: "Gulētiešana",
   p_activity: "Aktivitāte",
   p_schedule: "Grafiks",
   sch_on_until: "Ieslēgts līdz {time}",
