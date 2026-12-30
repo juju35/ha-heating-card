@@ -73,6 +73,11 @@ export class HeatingOverviewCard extends HeatingMiniCard {
   static tag = "heating-overview-card";
   static defaults = {};
 
+  // The drawings a device of `entities` can have, for a page that lets them be chosen (see the editor).
+  static pictures(asked) {
+    return HeatingZonesEditor.pictures(asked);
+  }
+
   // A page that builds this card for a room can pass its thermostats in `entities`.
   static get takesEntities() {
     return true;
