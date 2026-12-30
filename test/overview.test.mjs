@@ -479,3 +479,13 @@ test("entities: these zones only, in this order, with all that was found about t
   assert.equal(hc.HeatingOverviewCard.takesEntities, true);
   assert.deepEqual(tiles(card({ entities: ["climate.not_there"] })), []);
 });
+
+test("the drawings of a thermostat, for a page that lets them be chosen: the nine of the editor", () => {
+  const hass = mockHass();
+  const entity = Object.keys(hass.states).find((id) => id.startsWith("climate."));
+  const { options, auto, styles, list } = hc.HeatingOverviewCard.pictures({ hass, entry: { entity, illustration: "stove" }, language: "en" });
+  assert.deepEqual(plain(options), ["illustration"]);
+  assert.ok(auto && auto !== "Stove" && styles);
+  assert.equal(list.length, 9);
+  assert.ok(list.every((x) => x.option === "illustration" && x.label && x.art.includes("<svg")));
+});
