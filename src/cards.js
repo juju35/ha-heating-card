@@ -751,10 +751,18 @@ export class HeatingCard extends HTMLElement {
               : m.valve != null
                 ? m.valve > 0
                 : m.mode === "heat");
+      // Deduced: from the mode alone, or from the temperatures (`heating_from`). Nothing says that it heats.
+      let deduced = guess && a.hvac_action !== action ? !(m.valve > 0) : !action && fromDevice == null && m.valve == null;
       // `heating_entity`: the heat demand of the zone, from the regulation (a binary sensor, an input_boolean…),
       // instead of what the thermostat says.
       const demand = z.heating_entity ? this._st(z.heating_entity) : null;
-      if (demand && !unavailable(demand)) m.heating = m.on && DEMAND_ON.includes(String(demand.state).toLowerCase());
+      if (demand && !unavailable(demand)) {
+        m.heating = m.on && DEMAND_ON.includes(String(demand.state).toLowerCase());
+        deduced = false;
+      }
+      // `airing_first` (#110): its window open, a zone whose heating is only deduced is airing, not heating.
+      m.airing = !!c.airing_first && m.online && m.heating && deduced && this._st(z.ent.window)?.state === "on";
+      if (m.airing) m.heating = false;
       if (m.stove && !phase) m.stove.phase = !m.on ? "off" : m.heating ? "burning" : "standby";
       m.preset = m.on && a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : "";
       m.boost = presetKey(m.preset) === "boost";
@@ -780,6 +788,7 @@ export class HeatingCard extends HTMLElement {
               this._actionLabel(z.id, action === "off" ? (m.heating ? "heating" : "idle") : action)
             : this._t(m.heating ? "st_heating" : "st_idle");
       if (demand && !unavailable(demand) && m.online && m.on && !m.paused) m.status = this._t(m.heating ? "st_heating" : "st_idle");
+      if (m.airing) m.status = this._t("st_airing");
       const min = ext ? ext.min : Number(a.min_temp ?? 7);
       const max = ext ? ext.max : Number(a.max_temp ?? 35);
       m.min = min;
@@ -801,6 +810,7 @@ export class HeatingCard extends HTMLElement {
       // thermostat's own state kept apart for the subtitle.
       if (m.online && !m.heating && z.pilots.some((id) => this._pilotDraws(z, id))) {
         m.heating = true;
+        m.airing = false;
         m.radiatorHeat = true;
         m.pilotHeat = true;
         m.thermoStatus = m.status;
@@ -886,6 +896,7 @@ export class HeatingCard extends HTMLElement {
       }
     }
     if (c.show_alerts && this._st(e.window)?.state === "on") m.chips.push(this._chip("window", this._t("window_open"), "warn", e.window));
+    if (m.airing) m.chips.push(this._chip("help", this._t("heat_unconfirmed"), ""));
     const battery = num(e.battery);
     // The zone's other devices low on battery or offline (a tado° radiator valve): the zone itself keeps reading. With
     // a device low too, the thermostat's own low battery joins that chip (one Low battery chip per zone).
@@ -950,6 +961,7 @@ export class HeatingCard extends HTMLElement {
 
   // A zone's state icon: a thermometer for a zone of room sensors only (no device to show), else `icon`.
   _zoneIcon(m, icon) {
+    if (m.airing) return "window";
     return m.sensorsOnly && !m.fireplace ? "thermometer" : icon;
   }
 
@@ -1407,7 +1419,7 @@ export class HeatingCard extends HTMLElement {
     const behind = asked ? roomBackdrop(asked, night, [398, 42, 54, 46]) : "";
     const scene = bannerScene({ behind, theme, night, room, m: drawn ? m : null, dev, cur, tgt, level, active: m.heating || (m.pilot?.startsWith("comfort") && m.on) });
     const color = this._iconColor(summary.models || [m], m);
-    const icon = z.icon && this._zonesNow?.length === 1 ? `<ha-icon icon="${esc(z.icon)}"></ha-icon>` : svgIcon((summary.models || [m]).every((x) => x.sensorsOnly && !x.fireplace) ? "thermometer" : m.online && m.on ? "fire" : "radiator_off");
+    const icon = z.icon && this._zonesNow?.length === 1 ? `<ha-icon icon="${esc(z.icon)}"></ha-icon>` : svgIcon((summary.models || [m]).every((x) => x.sensorsOnly && !x.fireplace) ? "thermometer" : (summary.models || [m]).every((x) => x.airing) ? "window" : m.online && m.on ? "fire" : "radiator_off");
     const vars = `${scene.vars};--hc-zw:${zoom ? 36 : 8}px`;
     return (
       `<div class="banner${night ? " night" : ""} ${asked ? "in-room" : `w-${room}`} t-${theme}${zoom ? " zoomed" : ""}" style="${vars}">${scene.svg}<div class="bground${asked ? "" : ` g-${theme}`}"></div>` +

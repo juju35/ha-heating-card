@@ -273,6 +273,7 @@ language: en
 | `exclude` | All | — | Full and mini cards: option toggles left out of *Options* (switch entity ids), e.g. `[switch.living_room_child_lock]`. On the overview, it also leaves out zones and radiators (see [Overview options](#overview-options)) |
 | `show_sensors` | All | `true` | Valve, battery, humidity, outdoor temperature and power chips (the overview's full card); on the mini card on one zone, the *Today … kWh* line of its pilot wire radiators |
 | `show_alerts` | All | `true` | *Window open* and *Low battery* alerts (and *Device offline* on the overview) |
+| `airing_first` | All | `false` | With a window open, a zone whose heating is only deduced (its thermostat says neither `hvac_action` nor a heat demand, its valve is unknown, or `heating_from: temperature`) reads *Airing* and *Heating not confirmed*: no flame, and not counted among the zones heating. A zone that says it heats keeps both. Nothing is sent to the thermostat |
 | `show_pilot_wire` | All | `true` | Pilot wire section; on the overview, the pilot wire orders and energy today of the summary and of the tiles |
 | `program_entity` | Overview | — | A read-only `select` showing the active home program once above the zones |
 | `show_schedule` | All | `true` | Weekly schedule section; on the overview, the schedule state of the tiles |
