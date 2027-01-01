@@ -193,6 +193,7 @@ export default {
   ed_zoom: "Detailknop",
   ed_zoom_helper: "Knop rechtsboven die de minikaart naar de volledige kaart wisselt en terug",
   ed_banner: "Geïllustreerde koptekst",
+  ed_animations: "Animaties",
   ed_illustration_theme: "Thema van de illustratie",
   theme_auto: "Automatisch: nacht met een donker thema, dag met een licht thema",
   theme_day: "Dag",

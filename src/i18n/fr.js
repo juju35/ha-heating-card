@@ -195,6 +195,7 @@ export default {
   ed_zoom: "Bouton détail",
   ed_zoom_helper: "Bouton en haut à droite qui bascule la mini-carte vers la carte complète et inversement",
   ed_banner: "En-tête illustré",
+  ed_animations: "Animations",
   ed_illustration_theme: "Thème de l'illustration",
   theme_auto: "Automatique : nuit avec un thème sombre, jour avec un thème clair",
   theme_day: "Jour",

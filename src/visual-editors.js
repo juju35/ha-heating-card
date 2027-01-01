@@ -46,6 +46,7 @@ export const bannerFields = (tr) => ({
   name: "",
   schema: [
     { name: "banner", selector: { boolean: {} } },
+    { name: "animations", selector: { boolean: {} } },
     { name: "illustration_theme", selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: tr(`theme_${v}`) })) } } },
     { name: "room_type", selector: { select: { mode: "dropdown", options: ["default", ...ROOM_TYPES].map((v) => ({ value: v, label: tr(`room_${v}`) })) } } },
   ],
@@ -53,17 +54,20 @@ export const bannerFields = (tr) => ({
 // The price of a kWh (`price`), for the cost of the pilot wire radiators' energy today: a number field, or a text field
 // for a price typed in YAML with a decimal comma ("0,2516").
 export const priceField = (config) => ({ name: "price", selector: typeof config?.price === "string" ? { text: {} } : { number: { min: 0, step: "any", mode: "box" } } });
-export const bannerData = (config) => ({ banner: config.illustration !== false, illustration_theme: config.illustration_theme || "auto", room_type: config.room_type || "default" });
+export const bannerData = (config) => ({ banner: config.illustration !== false, animations: config.animations !== false, illustration_theme: config.illustration_theme || "auto", room_type: config.room_type || "default" });
 // Writes the form's banner fields into `out` as YAML options (defaults left out) and takes them out of `value`.
 export const bannerChanged = (value, out) => {
   delete out.illustration;
+  delete out.animations;
   delete out.illustration_theme;
   delete out.room_type;
   if (value.banner === false) out.illustration = false;
+  if (value.animations === false) out.animations = false;
   if (value.illustration_theme && value.illustration_theme !== "auto") out.illustration_theme = value.illustration_theme;
   if (value.room_type && value.room_type !== "default") out.room_type = value.room_type;
   delete value.room_type;
   delete value.banner;
+  delete value.animations;
   delete value.illustration_theme;
 };
 
@@ -121,6 +125,7 @@ export class HeatingCardEditor extends HTMLElement {
       ] },
       { name: "hide_controls", selector: { select: { multiple: true, mode: "list", options: HIDE_CONTROLS.map((v) => ({ value: v, label: tr(`hide_${v}`) })) } } },
       { name: "illustration", selector: { select: { mode: "dropdown", options: ["auto", ...ILLUSTRATIONS].map((v) => ({ value: v, label: tr(`ill_${v}`) })) } } },
+      { name: "animations", selector: { select: { mode: "dropdown", options: ["auto", ...ILLUSTRATIONS].map((v) => ({ value: v, label: tr(`ill_${v}`) })) } } },
       { type: "grid", name: "", schema: ["switch_on", "switch_off"].map((name) => ({ name, selector: { select: { mode: "dropdown", options: PILOT_ORDER.map((v) => ({ value: v, label: tr(`p_${v}`) })) } } })) },
     ];
     const toggles = Object.keys(this._defaults()).map((name) => ({ name, selector: { boolean: {} } }));

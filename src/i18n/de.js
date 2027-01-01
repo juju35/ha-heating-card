@@ -193,6 +193,7 @@ export default {
   ed_zoom: "Detail-Schaltfläche",
   ed_zoom_helper: "Schaltfläche oben rechts, die die Mini-Karte zur ganzen Karte umschaltet und zurück",
   ed_banner: "Illustrierte Kopfzeile",
+  ed_animations: "Animationen",
   ed_illustration_theme: "Thema der Illustration",
   theme_auto: "Automatisch: Nacht bei dunklem Thema, Tag bei hellem Thema",
   theme_day: "Tag",

@@ -193,6 +193,7 @@ export default {
   ed_zoom: "Detail button",
   ed_zoom_helper: "Button at the top right that switches the mini card to the full card and back",
   ed_banner: "Illustrated header",
+  ed_animations: "Animations",
   ed_illustration_theme: "Illustration theme",
   theme_auto: "Automatic: night with a dark theme, day with a light theme",
   theme_day: "Day",

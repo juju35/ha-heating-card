@@ -193,6 +193,7 @@ export default {
   ed_zoom: "Detaljknapp",
   ed_zoom_helper: "Knapp uppe till höger som växlar minikortet till hela kortet och tillbaka",
   ed_banner: "Illustrerat sidhuvud",
+  ed_animations: "Animationer",
   ed_illustration_theme: "Illustrationstema",
   theme_auto: "Automatiskt: natt med ett mörkt tema, dag med ett ljust tema",
   theme_day: "Dag",
