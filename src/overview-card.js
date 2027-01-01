@@ -669,7 +669,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
       this._refresh();
       // The page only goes down, for a panel under its end.
       const panel = this.shadowRoot.querySelector(".ovpanel");
-      if (panel?.getBoundingClientRect?.().bottom > window.innerHeight) panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      if (panel?.getBoundingClientRect?.().bottom > window.innerHeight) panel.scrollIntoView({ block: "nearest", behavior: this._config.animations === false ? "auto" : "smooth" });
       return;
     }
     return super._onClick(ev);

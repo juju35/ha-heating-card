@@ -193,6 +193,7 @@ export default {
   ed_zoom: "Részletek gomb",
   ed_zoom_helper: "Jobb felső gomb, amely a mini kártyát a teljes kártyára váltja és vissza",
   ed_banner: "Illusztrált fejléc",
+  ed_animations: "Animációk",
   ed_illustration_theme: "Az illusztráció témája",
   theme_auto: "Automatikus: éjszaka sötét témával, nappal világos témával",
   theme_day: "Nappal",

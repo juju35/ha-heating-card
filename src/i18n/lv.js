@@ -195,6 +195,7 @@ export default {
   ed_zoom: "Detaļu poga",
   ed_zoom_helper: "Poga augšā pa labi, kas pārslēdz mini karti uz pilno karti un atpakaļ",
   ed_banner: "Ilustrēta galvene",
+  ed_animations: "Animācijas",
   ed_illustration_theme: "Ilustrācijas tēma",
   theme_auto: "Automātiski: nakts ar tumšu tēmu, diena ar gaišu tēmu",
   theme_day: "Diena",

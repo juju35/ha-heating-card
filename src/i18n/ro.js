@@ -195,6 +195,7 @@ export default {
   ed_zoom: "Buton detalii",
   ed_zoom_helper: "Buton din dreapta sus care comută mini cardul la cardul complet și înapoi",
   ed_banner: "Antet ilustrat",
+  ed_animations: "Animații",
   ed_illustration_theme: "Tema ilustrației",
   theme_auto: "Automat: noapte cu o temă întunecată, zi cu o temă luminoasă",
   theme_day: "Zi",

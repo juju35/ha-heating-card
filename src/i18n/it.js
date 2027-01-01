@@ -195,6 +195,7 @@ export default {
   ed_zoom: "Pulsante dettagli",
   ed_zoom_helper: "Pulsante in alto a destra che passa dalla mini scheda alla scheda completa e viceversa",
   ed_banner: "Intestazione illustrata",
+  ed_animations: "Animazioni",
   ed_illustration_theme: "Tema dell'illustrazione",
   theme_auto: "Automatico: notte con un tema scuro, giorno con un tema chiaro",
   theme_day: "Giorno",

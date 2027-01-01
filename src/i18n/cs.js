@@ -197,6 +197,7 @@ export default {
   ed_zoom: "Tlačítko podrobností",
   ed_zoom_helper: "Tlačítko vpravo nahoře, které přepne mini kartu na celou kartu a zpět",
   ed_banner: "Ilustrovaná hlavička",
+  ed_animations: "Animace",
   ed_illustration_theme: "Motiv ilustrace",
   theme_auto: "Automaticky: noc s tmavým motivem, den se světlým motivem",
   theme_day: "Den",

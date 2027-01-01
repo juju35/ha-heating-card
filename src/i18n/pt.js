@@ -195,6 +195,7 @@ export default {
   ed_zoom: "Botão de detalhe",
   ed_zoom_helper: "Botão no canto superior direito que alterna o mini cartão para o cartão completo e vice-versa",
   ed_banner: "Cabeçalho ilustrado",
+  ed_animations: "Animações",
   ed_illustration_theme: "Tema da ilustração",
   theme_auto: "Automático: noite com um tema escuro, dia com um tema claro",
   theme_day: "Dia",

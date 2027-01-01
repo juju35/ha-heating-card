@@ -195,6 +195,7 @@ export default {
   ed_zoom: "Dugme za detalje",
   ed_zoom_helper: "Dugme gore desno koje prebacuje mini karticu na celu karticu i nazad",
   ed_banner: "Ilustrovano zaglavlje",
+  ed_animations: "Animacije",
   ed_illustration_theme: "Tema ilustracije",
   theme_auto: "Automatski: noć uz tamnu temu, dan uz svetlu temu",
   theme_day: "Dan",

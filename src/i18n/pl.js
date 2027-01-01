@@ -197,6 +197,7 @@ export default {
   ed_zoom: "Przycisk szczegółów",
   ed_zoom_helper: "Przycisk w prawym górnym rogu przełączający mini kartę na pełną kartę i z powrotem",
   ed_banner: "Ilustrowany nagłówek",
+  ed_animations: "Animacje",
   ed_illustration_theme: "Motyw ilustracji",
   theme_auto: "Automatycznie: noc przy ciemnym motywie, dzień przy jasnym motywie",
   theme_day: "Dzień",

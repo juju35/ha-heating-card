@@ -197,6 +197,7 @@ export default {
   ed_zoom: "Gumb za podrobnosti",
   ed_zoom_helper: "Gumb zgoraj desno, ki preklopi mini kartico na celotno kartico in nazaj",
   ed_banner: "Ilustrirana glava",
+  ed_animations: "Animacije",
   ed_illustration_theme: "Tema ilustracije",
   theme_auto: "Samodejno: noč s temno temo, dan s svetlo temo",
   theme_day: "Dan",
