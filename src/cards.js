@@ -751,10 +751,10 @@ export class HeatingCard extends HTMLElement {
               : m.valve != null
                 ? m.valve > 0
                 : m.mode === "heat");
-      // `heating_entity`: the heat demand of the zone, from the regulation (a binary sensor, an input_boolean…),
-      // instead of what the thermostat says.
       // Deduced: from the mode alone, or from the temperatures (`heating_from`). Nothing says that it heats.
       let deduced = guess && a.hvac_action !== action ? !(m.valve > 0) : !action && fromDevice == null && m.valve == null;
+      // `heating_entity`: the heat demand of the zone, from the regulation (a binary sensor, an input_boolean…),
+      // instead of what the thermostat says.
       const demand = z.heating_entity ? this._st(z.heating_entity) : null;
       if (demand && !unavailable(demand)) {
         m.heating = m.on && DEMAND_ON.includes(String(demand.state).toLowerCase());
