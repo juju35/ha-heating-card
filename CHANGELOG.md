@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- **`airing_first: true`**: with a window open, a zone whose heating is only deduced from its mode or its temperatures reads *Airing* and *Heating not confirmed*, without the flame, and the overview no longer counts it among the zones heating. A zone that says it heats keeps showing both, and nothing is sent to the thermostat. Off by default, in YAML and in the visual editor (#110).
+
 ## 1.30.0 - 2027-01-01
 
 ### Features

@@ -1712,3 +1712,39 @@ test("vacation and going to sleep have their own words, and still act as away an
   }
   for (const [lang, s] of Object.entries(hc.STRINGS)) assert.ok(s.p_vacation !== s.p_away && s.p_bedtime !== s.p_sleep, lang);
 });
+
+test("airing_first: a window open wins over a heating that is only deduced (#110)", () => {
+  const hass = mockHass();
+  const id = "climate.chambre_vanne";
+  const set = (attrs = {}, valve = null) => {
+    const attributes = { ...hass.states[id].attributes, temperature: 21, current_temperature: 18, ...attrs };
+    for (const k of Object.keys(attributes)) if (attributes[k] === undefined) delete attributes[k];
+    hass.states[id] = { ...hass.states[id], state: "heat", attributes };
+    hass.states["sensor.chambre_vanne_position"] = { ...hass.states["sensor.chambre_vanne_position"], state: valve ?? "unavailable" };
+  };
+  const open = (state) => (hass.states["binary_sensor.chambre_vanne_fenetre_ouverte"] = { ...hass.states["binary_sensor.chambre_vanne_fenetre_ouverte"], state });
+  const read = (config = {}) => {
+    const c = card({ entity: id, airing_first: true, ...config }, hass);
+    const m = c._model(c._zones()[0]);
+    return [m.heating, m.status, html(c).includes("Heating not confirmed")];
+  };
+  open("on");
+  set({ hvac_action: undefined });
+  assert.deepEqual(read(), [false, "Airing", true]);
+  assert.deepEqual(read({ airing_first: false }), [true, "Heating", false], "off by default");
+  assert.deepEqual(read({ heating_from: "temperature" }), [false, "Airing", true]);
+  // What says that it heats is believed: the thermostat, its valve, the heat demand.
+  set({ hvac_action: "heating" });
+  assert.deepEqual(read(), [true, "Heating", false]);
+  set({ hvac_action: undefined }, "40");
+  assert.deepEqual(read(), [true, "Heating", false]);
+  set({ hvac_action: undefined });
+  hass.states["input_boolean.demand"] = { entity_id: "input_boolean.demand", state: "on", attributes: {} };
+  assert.deepEqual(read({ heating_entity: "input_boolean.demand" }), [true, "Heating", false]);
+  // Idle stays idle, and the window closed gives back what the states say.
+  set({ hvac_action: "idle" });
+  assert.deepEqual(read(), [false, "Idle", false]);
+  set({ hvac_action: undefined });
+  open("off");
+  assert.deepEqual(read(), [true, "Heating", false]);
+});
