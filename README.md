@@ -338,6 +338,7 @@ The `zones` option works on the overview too: its zones are then the ones shown,
 | `override_until` | — | Timestamp sensor for the end of a temporary override, displayed in Home Assistant’s time zone only while in the future |
 | `target_entity` | — | An external regulation's comfort target: an `input_number` (or a `number`) shown as the zone's target and set by − / +, its own bounds and step; the thermostat's setpoint is then never shown nor sent (see [External regulation](#external-regulation)) |
 | `heating_entity` | — | The zone's heat demand from an external regulation: a `binary_sensor`, `input_boolean` or `switch` (on), or a sensor reading `heating` / `true` / `1`; the zone heats (and reads *Heating* / *Idle*) from it instead of the thermostat |
+| `shed_entity` | — | Load shedding: a `binary_sensor`, `input_boolean`, `switch` or `schedule` that is `on` while the zone's supply is suspended (see [Load shedding](#load-shedding)). Unavailable, unknown or missing, nothing changes. Nothing is sent because of it |
 | `hide_controls` | — | Controls not shown for this zone (on the card itself too, for every zone): `power`, `modes`, `presets`, `target`, `timer`, `options`, `schedule` |
 | `info` | — | More readings of the zone as chips: entity ids or `{ entity, name }` (a radiator's own temperature, its technical setpoint, a sensor's battery…) (YAML only) |
 | `switch_on` / `switch_off` | `comfort` / `off` | The orders a `switch` relay sends when on and off: `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost`, `off` (e.g. `eco` / `comfort` for a relay with a diode) |
@@ -399,6 +400,21 @@ zones:
 The draw shows as *… W* next to the radiator's name in the *Pilot wire* section (a tap opens the sensor), in the tooltip of the overview tile, and in the status of a zone made of radiators only. The radiator glows while it draws more than `power_threshold` (5 W by default) rather than whenever its order is comfort, so a radiator whose own thermostat has cut the element stays dark. A zone made of radiators only counts as heating while one of them draws more than `power_threshold`, whatever its order: its status reads *Heating · Comfort · 522 W*, the overview counts it among the zones heating and its tile and header glow. In a zone with a thermostat **and** pilot wire radiators, the zone also counts as heating while one of its radiators draws more than `power_threshold`, even when the thermostat is idle: its status reads *Heating · Radiator* (the thermostat's own state stays in the subtitle), the overview counts it among the zones heating and its tile and header glow. A radiator without a power sensor (given or found on its device) never makes such a zone heat. `entities.power` remains the thermostat's power chip.
 
 With an energy meter, the radiator's energy since midnight shows as *1.2 kWh today* next to its power in the *Pilot wire* section (*1.2 kWh* alone on a card narrower than 300 px, a tap opens the meter); a zone's total (the sum of its radiators) as *Today 2.1 kWh* on the mini card on that zone (with `show_sensors`) and on its overview tile; the whole home's as *Today 5.2 kWh* in the overview summary. With `price` set, the cost follows: *Today 5.2 kWh · €1.30*.
+
+### Load shedding
+
+When load shedding can cut a zone's supply, its thermostat keeps asking for heat that does not come. `shed_entity` tells the card:
+
+```yaml
+type: custom:heating-card
+zones:
+  - entity: climate.bedroom
+    shed_entity: binary_sensor.bedroom_shed   # on = supply suspended
+```
+
+While it is on, a zone that asks for heat (from its mode, `hvac_action` or `heating_entity`) reads *Heating requested · suspended*: no flame, no heating color, and not counted among the zones heating. A zone that asks for nothing does not change. With a window open, the *Window open* alert stays beside it. A zone made of pilot wire radiators reads it on a comfort order, when its first radiator has no power sensor.
+
+Heat that is measured stays shown, with *Supply suspended* beside it: a radiator that draws more than `power_threshold`, a stove or a fireplace that burns, a boiler whose burner fires.
 
 ## Screenshots
 

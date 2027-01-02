@@ -558,7 +558,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     const heat = cls.includes("active") ? '<svg class="heat" viewBox="0 0 30 44" aria-hidden="true"><path d="M6 40q-2.5-3 0-6t0-6"/><path d="M15 40q-2.5-3 0-6t0-6"/><path d="M24 40q-2.5-3 0-6t0-6"/></svg>' : "";
     const open = c.detail !== "none";
     // The button of the zone lies under its − and +: a button holds no other.
-    const label = `${z.name}: ${[m.cur != null ? this._temp(m.cur) : "", m.scheduledText && this._targetText(m), status, m.targetNotice, m.scheduledText, m.preheatingText, m.overrideText, ...m.alerts.map((a) => a[1])].filter(Boolean).join(", ")}`;
+    const label = `${z.name}: ${[m.cur != null ? this._temp(m.cur) : "", m.scheduledText && this._targetText(m), status, m.shedText, m.targetNotice, m.scheduledText, m.preheatingText, m.overrideText, ...m.alerts.map((a) => a[1])].filter(Boolean).join(", ")}`;
     return (
       `<div class="${cls.join(" ")}" style="--zc:${m.color};order:${place}"${open ? "" : ` role="group" aria-label="${esc(label)}"`}>${heat}` +
       `${open ? `<button class="ovhit" data-action="open" data-zone="${i}" aria-label="${esc(label)}"${c.detail === "more-info" ? "" : ` aria-expanded="${cls.includes("sel")}"`}></button>` : ""}` +
@@ -590,7 +590,8 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     }
     // Compact tiles hide the status row. Keep native preheating visible there too.
     const preheat = m.preheatingText || (c.compact && m.nativePreheat ? m.status : "");
-    for (const [icon, text] of [["target", m.targetNotice], ["calendar", m.scheduledText], ["radiator", preheat], ["timer", m.overrideText]]) {
+    const shed = m.shedText || (c.compact && m.suspended ? m.status : "");
+    for (const [icon, text] of [["suspended", shed], ["target", m.targetNotice], ["calendar", m.scheduledText], ["radiator", preheat], ["timer", m.overrideText]]) {
       if (text) more.push(`<span class="tline notice">${svgIcon(icon)}<span>${esc(text)}</span></span>`);
     }
     // The zone's radiators' energy today, beside their orders.

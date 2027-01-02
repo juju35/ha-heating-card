@@ -557,7 +557,7 @@ export class HeatingCard extends HTMLElement {
 
   // Every entity the card shows, for the render signature.
   _ids(zones) {
-    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || []), z.target_entity, z.override_until, z.override_active, z.scheduled_temperature, z.preheating_active, z.heating_entity, ...listOf(z.info).map((x) => (typeof x === "object" ? x.entity : x))]).filter(Boolean);
+    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || []), z.target_entity, z.override_until, z.override_active, z.scheduled_temperature, z.preheating_active, z.heating_entity, z.shed_entity, ...listOf(z.info).map((x) => (typeof x === "object" ? x.entity : x))]).filter(Boolean);
   }
 
   // ── Render loop: only when something shown changed (Home Assistant replaces a state object when it changes) ──
@@ -702,6 +702,8 @@ export class HeatingCard extends HTMLElement {
       return `${fmtNum(this._locale(), v, unit === "%" ? 0 : 1)}${unit ? ` ${unit}` : ""}`;
     };
     m.humidity = num(z.ent.humidity);
+    // `shed_entity` (#110): the zone's supply suspended by load shedding. Only `on` says so.
+    const shed = !!z.shed_entity && this._st(z.shed_entity)?.state === "on";
     if (z.id) {
       const st = this._st(z.id);
       const a = st.attributes;
@@ -762,7 +764,9 @@ export class HeatingCard extends HTMLElement {
       }
       // `airing_first` (#110): its window open, a zone whose heating is only deduced is airing, not heating.
       m.airing = !!c.airing_first && m.online && m.heating && deduced && this._st(z.ent.window)?.state === "on";
-      if (m.airing) m.heating = false;
+      // Its supply suspended, a zone that asks for heat does not get it; a fire or a burner seen lit does heat.
+      m.suspended = shed && m.heating && fromDevice !== true;
+      if (m.airing || m.suspended) m.heating = false;
       if (m.stove && !phase) m.stove.phase = !m.on ? "off" : m.heating ? "burning" : "standby";
       m.preset = m.on && a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : "";
       m.boost = presetKey(m.preset) === "boost";
@@ -774,7 +778,7 @@ export class HeatingCard extends HTMLElement {
       m.vtherm = this._hass.entities?.[z.id]?.platform === "versatile_thermostat" && !!this._hass.services?.versatile_thermostat?.set_timed_preset;
       const tp = a.timed_preset_manager ?? a.specific_states?.timed_preset_manager;
       m.timed = m.vtherm && tp?.is_active ? { preset: tp.preset, left: Number(tp.remaining_time_min) || 0, back: tp.original_preset } : null;
-      m.color = !m.online || !m.on ? IDLE : m.boost && m.heating ? BOOST : m.heating ? HEAT : MODE_COLORS[m.paused ? "heat" : m.mode] || HEAT;
+      m.color = !m.online || !m.on || m.suspended ? IDLE : m.boost && m.heating ? BOOST : m.heating ? HEAT : MODE_COLORS[m.paused ? "heat" : m.mode] || HEAT;
       m.status = !m.online
         ? this._t("st_unavailable")
         : !m.on
@@ -789,6 +793,11 @@ export class HeatingCard extends HTMLElement {
             : this._t(m.heating ? "st_heating" : "st_idle");
       if (demand && !unavailable(demand) && m.online && m.on && !m.paused) m.status = this._t(m.heating ? "st_heating" : "st_idle");
       if (m.airing) m.status = this._t("st_airing");
+      if (m.suspended) {
+        // The window's own alert says that it is open; without the alerts, the status does.
+        m.status = [this._t("st_suspended"), m.airing && c.show_alerts === false ? m.status : ""].filter(Boolean).join(" · ");
+        m.airing = false;
+      }
       const min = ext ? ext.min : Number(a.min_temp ?? 7);
       const max = ext ? ext.max : Number(a.max_temp ?? 35);
       m.min = min;
@@ -802,7 +811,7 @@ export class HeatingCard extends HTMLElement {
       m.manual = m.on && m.mode === "heat" && !m.preset && !m.paused && presets.length > 0;
       m.presetText = m.preset ? this._presetLabel(z.id, m.preset) : m.manual ? this._t("p_manual") : "";
       // A stove says its phase (ignition, burning, cooling down…) rather than heating or idle.
-      if (m.stove && m.online && phase) m.status = this._t(`ph_${phase}`);
+      if (m.stove && m.online && phase && !m.suspended) m.status = this._t(`ph_${phase}`);
       if (m.boostLeft != null && m.online && m.on) m.status = `${m.status} · ${this._t("boost_left", { time: this._minutes(m.boostLeft) })}`;
       else if (m.timed && m.online && m.on) m.status = `${m.status} · ${this._t("boost_left", { time: this._minutes(m.timed.left) })}`;
       // A zone with a thermostat and pilot wire radiators also heats while one of its radiators draws more than
@@ -811,6 +820,7 @@ export class HeatingCard extends HTMLElement {
       if (m.online && !m.heating && z.pilots.some((id) => this._pilotDraws(z, id))) {
         m.heating = true;
         m.airing = false;
+        m.suspended = false;
         m.radiatorHeat = true;
         m.pilotHeat = true;
         m.thermoStatus = m.status;
@@ -860,6 +870,13 @@ export class HeatingCard extends HTMLElement {
       if (m.heating) m.status = `${this._t("st_heating")} · ${m.status}`;
       // It glows while it heats: on comfort, or, with the power sensor of its relay, while it draws power.
       m.pilotHeat = !!(m.on && first && this._pilotHeats(z, first, mode));
+      // Glowing from its comfort order alone, its supply suspended: it does not.
+      m.suspended = shed && m.pilotHeat && !m.heating;
+      if (m.suspended) {
+        m.pilotHeat = false;
+        m.color = IDLE;
+        m.status = `${this._t("st_suspended")} · ${m.status}`;
+      }
       // The draw of the radiator that heats (the first one otherwise), so a heating zone never reads 0 W.
       const shown = (m.heating && z.pilots.find((id) => this._pilotDraws(z, id))) || first;
       const watts = shown && !z.id ? this._pilotPower(z, shown) : "";
@@ -882,6 +899,11 @@ export class HeatingCard extends HTMLElement {
     if (preheating && !m.nativePreheat) {
       m.preheatingText = this._t("st_preheating");
       m.chips.push(this._chip("radiator", m.preheatingText, "notice", z.preheating_active));
+    }
+    // Heat measured all the same (a radiator that draws power, a fire, a burner): both are said.
+    if (shed && m.heating) {
+      m.shedText = this._t("supply_suspended");
+      m.chips.push(this._chip("suspended", m.shedText, "notice", z.shed_entity));
     }
     // A schedule boundary during preheating is only an override if explicitly confirmed.
     if (z.override_until && (z.override_active ? this._st(z.override_active)?.state === "on" : !preheating)) {
@@ -962,6 +984,7 @@ export class HeatingCard extends HTMLElement {
   // A zone's state icon: a thermometer for a zone of room sensors only (no device to show), else `icon`.
   _zoneIcon(m, icon) {
     if (m.airing) return "window";
+    if (m.suspended) return "suspended";
     return m.sensorsOnly && !m.fireplace ? "thermometer" : icon;
   }
 
@@ -1338,7 +1361,7 @@ export class HeatingCard extends HTMLElement {
   _summary(models) {
     const any = (f) => models.some(f);
     const heating = any((m) => m.heating);
-    const color = heating ? (any((m) => m.heating && m.boost) ? BOOST : HEAT) : any((m) => m.on) ? (models.find((m) => m.on).color ?? HEAT) : IDLE;
+    const color = heating ? (any((m) => m.heating && m.boost) ? BOOST : HEAT) : any((m) => m.on) ? ((models.find((m) => m.on && !m.suspended) || models.find((m) => m.on)).color ?? HEAT) : IDLE;
     let status;
     if (models.length === 1) status = models[0].status;
     else if (!any((m) => m.online)) status = this._t("st_unavailable");
@@ -1381,7 +1404,7 @@ export class HeatingCard extends HTMLElement {
     if (models.some((m) => m.alert)) return "var(--hc-warn)";
     if (models.some((m) => m.heating)) return models.some((m) => m.heating && m.boost) ? BOOST : HEAT;
     const theme = bannerTheme(focus);
-    if (theme === "heat" && focus.pilot?.startsWith("comfort")) return PILOT_COLORS[focus.pilot];
+    if (theme === "heat" && !focus.suspended && focus.pilot?.startsWith("comfort")) return PILOT_COLORS[focus.pilot];
     return theme === "eco" ? PILOT_COLORS.eco : theme === "frost" ? PILOT_COLORS.frost : IDLE;
   }
 
@@ -1417,9 +1440,9 @@ export class HeatingCard extends HTMLElement {
     // Another room behind the device, but for a heated floor: its tiles are the room.
     const asked = room === "floor" ? null : roomTypeOf(this._config);
     const behind = asked ? roomBackdrop(asked, night, [398, 42, 54, 46]) : "";
-    const scene = bannerScene({ behind, theme, night, room, m: drawn ? m : null, dev, cur, tgt, level, active: m.heating || (m.pilot?.startsWith("comfort") && m.on) });
+    const scene = bannerScene({ behind, theme, night, room, m: drawn ? m : null, dev, cur, tgt, level, active: m.heating || (m.pilot?.startsWith("comfort") && m.on && !m.suspended) });
     const color = this._iconColor(summary.models || [m], m);
-    const icon = z.icon && this._zonesNow?.length === 1 ? `<ha-icon icon="${esc(z.icon)}"></ha-icon>` : svgIcon((summary.models || [m]).every((x) => x.sensorsOnly && !x.fireplace) ? "thermometer" : (summary.models || [m]).every((x) => x.airing) ? "window" : m.online && m.on ? "fire" : "radiator_off");
+    const icon = z.icon && this._zonesNow?.length === 1 ? `<ha-icon icon="${esc(z.icon)}"></ha-icon>` : svgIcon((summary.models || [m]).every((x) => x.sensorsOnly && !x.fireplace) ? "thermometer" : (summary.models || [m]).every((x) => x.airing) ? "window" : m.suspended && !summary.heating ? "suspended" : m.online && m.on ? "fire" : "radiator_off");
     const vars = `${scene.vars};--hc-zw:${zoom ? 36 : 8}px`;
     return (
       `<div class="banner${night ? " night" : ""} ${asked ? "in-room" : `w-${room}`} t-${theme}${zoom ? " zoomed" : ""}" style="${vars}">${scene.svg}<div class="bground${asked ? "" : ` g-${theme}`}"></div>` +
@@ -1466,6 +1489,7 @@ export class HeatingCard extends HTMLElement {
     const c = this._config;
     // With multiple zones the header reports the whole home, not the selected thermostat.
     if (models.length > 1 && m.nativePreheat && m.cur != null) m.chips.push(this._chip("radiator", m.status, "notice", m.z.preheating_active));
+    if (models.length > 1 && m.suspended && !m.pilot && m.cur != null) m.chips.push(this._chip("suspended", m.status, "notice", m.z.shed_entity));
     const title = c.title || c.name || (zones.length === 1 ? zones[0].name : this._t("title"));
     // One zone: its name under a title of your own, and its preset (as the climate-air thermostat card's area · preset).
     // A top-level `name` is the zone's name too: the area then stands under it, never the title again.
@@ -2553,7 +2577,7 @@ export class HeatingMiniCard extends HeatingCard {
   _row(m, i) {
     const z = m.z;
     const loc = this._locale();
-    const sub = [m.status, m.targetNotice, m.scheduledText, m.preheatingText, m.overrideText].filter(Boolean);
+    const sub = [m.status, m.shedText, m.targetNotice, m.scheduledText, m.preheatingText, m.overrideText].filter(Boolean);
     if (m.presetText && !m.pilot) sub.push(m.presetText);
     const alert = m.chips.find((x) => x.includes("chip warn"));
     const alertText = alert ? alert.match(/title="([^"]*)"/)?.[1] : "";
@@ -2577,6 +2601,7 @@ export class HeatingMiniCard extends HeatingCard {
       const target = this._showTarget(m) ? ` → ${this._targetText(m)}` : "";
       lines.push(`<div class="line"${this._more(m.curId)}>${svgIcon("thermometer")}<span><b>${esc(this._temp(m.cur))}</b>${esc(target)}</span></div>`);
     } else lines.push(`<div class="line">${svgIcon(m.pilot ? PILOT_ICONS[m.pilot] : "radiator")}<span><b>${esc(m.status)}</b></span></div>`);
+    if (m.shedText) lines.push(this._line("suspended", m.shedText));
     if (m.targetNotice) lines.push(this._line("target", m.targetNotice));
     if (m.scheduledText) lines.push(this._line("calendar", m.scheduledText, z.scheduled_temperature));
     if (m.preheatingText) lines.push(this._line("radiator", m.preheatingText));
