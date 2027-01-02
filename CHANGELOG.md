@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.32.0 - 2027-01-02
+
+### Features
+- **`shed_entity`** (per zone): an entity that is `on` while load shedding suspends the zone's supply. A zone that asks for heat then reads *Heating requested · suspended*, without the flame nor the heating color, and is not counted among the zones heating. Heat that is measured (a radiator that draws power, a fire, a burner) stays shown, with *Supply suspended* beside it. Nothing is sent because of it. In YAML and in the visual editor (#110).
+
 ## 1.31.0 - 2027-01-01
 
 ### Features

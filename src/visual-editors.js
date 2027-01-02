@@ -123,6 +123,7 @@ export class HeatingCardEditor extends HTMLElement {
         { name: "target_entity", selector: { entity: { domain: ["input_number", "number"] } } },
         { name: "heating_entity", selector: { entity: { domain: ["binary_sensor", "input_boolean", "switch", "sensor"] } } },
       ] },
+      { name: "shed_entity", selector: { entity: { domain: ["binary_sensor", "input_boolean", "switch", "schedule"] } } },
       { name: "hide_controls", selector: { select: { multiple: true, mode: "list", options: HIDE_CONTROLS.map((v) => ({ value: v, label: tr(`hide_${v}`) })) } } },
       { name: "illustration", selector: { select: { mode: "dropdown", options: ["auto", ...ILLUSTRATIONS].map((v) => ({ value: v, label: tr(`ill_${v}`) })) } } },
       { name: "animations", selector: { select: { mode: "dropdown", options: ["auto", ...ILLUSTRATIONS].map((v) => ({ value: v, label: tr(`ill_${v}`) })) } } },

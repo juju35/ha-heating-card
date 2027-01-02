@@ -1748,3 +1748,141 @@ test("airing_first: a window open wins over a heating that is only deduced (#110
   open("off");
   assert.deepEqual(read(), [true, "Heating", false]);
 });
+
+test("shed_entity: a zone that asks for heat while its supply is suspended (#110)", () => {
+  const hass = mockHass();
+  const id = "climate.salon_thermostat";
+  const on = (entity_id, state, attributes = {}) => (hass.states[entity_id] = { entity_id, state, attributes });
+  const set = (attrs) => {
+    const attributes = { ...hass.states[id].attributes, temperature: 21, current_temperature: 18, preset_mode: "none", ...attrs };
+    for (const k of Object.keys(attributes)) if (attributes[k] === undefined) delete attributes[k];
+    hass.states[id] = { ...hass.states[id], state: "heat", attributes };
+  };
+  const shed = (state) => on("binary_sensor.shed", state);
+  const make = (config = {}) => card({ entity: id, shed_entity: "binary_sensor.shed", ...config }, hass);
+  const read = (config) => {
+    const c = make(config);
+    const m = c._model(c._zones()[0]);
+    return [m.heating, m.status];
+  };
+  const suspended = [false, "Heating requested · suspended"];
+  shed("on");
+  // Said by the thermostat, deduced from the mode, or given by the heat demand.
+  set({ hvac_action: "heating" });
+  assert.deepEqual(read(), suspended);
+  assert.deepEqual(read({ shed_entity: undefined }), [true, "Heating"], "opt-in");
+  const h = html(make());
+  assert.match(h, /Heating requested · suspended/);
+  assert.doesNotMatch(h, /class="bdev[^"]*active|class="badge heating|class="bhalo|st bst heating/);
+  set({ hvac_action: undefined });
+  assert.deepEqual(read(), suspended);
+  on("input_boolean.demand", "on");
+  set({ hvac_action: "idle" });
+  assert.deepEqual(read({ heating_entity: "input_boolean.demand" }), suspended);
+  // No heat asked for: nothing says it.
+  assert.deepEqual(read(), [false, "Idle"]);
+  assert.doesNotMatch(html(make()), /suspended/);
+  // Anything but `on` changes nothing.
+  set({ hvac_action: "heating" });
+  for (const state of ["off", "unavailable", "unknown"]) {
+    shed(state);
+    assert.deepEqual(read(), [true, "Heating"], state);
+  }
+  assert.deepEqual(read({ shed_entity: "binary_sensor.missing" }), [true, "Heating"]);
+  // The card draws itself again when it turns on, and sends nothing.
+  const c = make();
+  assert.doesNotMatch(html(c), /suspended/);
+  c.hass = { ...hass, states: { ...hass.states, "binary_sensor.shed": { entity_id: "binary_sensor.shed", state: "on", attributes: {} } } };
+  assert.match(html(c), /Heating requested · suspended/);
+  assert.deepEqual(plain(c.calls), []);
+});
+
+test("shed_entity: a window open stays readable beside the suspension (#110)", () => {
+  const hass = mockHass();
+  const id = "climate.salon_thermostat";
+  hass.states["binary_sensor.shed"] = { entity_id: "binary_sensor.shed", state: "on", attributes: {} };
+  hass.states["binary_sensor.win"] = { entity_id: "binary_sensor.win", state: "on", attributes: {} };
+  const { hvac_action, ...attributes } = hass.states[id].attributes;
+  hass.states[id] = { ...hass.states[id], state: "heat", attributes: { ...attributes, preset_mode: "none" } };
+  const read = (config) => {
+    const c = card({ entity: id, window: "binary_sensor.win", shed_entity: "binary_sensor.shed", ...config }, hass);
+    return [c._model(c._zones()[0]).status, html(c)];
+  };
+  for (const airing_first of [false, true]) {
+    const [status, h] = read({ airing_first });
+    assert.equal(status, "Heating requested · suspended");
+    assert.match(h, /Window open/);
+    assert.doesNotMatch(h, /Heating not confirmed/);
+  }
+  assert.equal(read({ airing_first: true, show_alerts: false })[0], "Heating requested · suspended · Airing");
+});
+
+test("shed_entity: radiators, stoves and boilers, heat measured all the same stays shown (#110)", () => {
+  const hass = mockHass();
+  const put = (entity_id, state, attributes = {}) => (hass.states[entity_id] = { entity_id, state, attributes });
+  put("binary_sensor.shed", "on");
+  put("select.rad", "comfort", { options: ["comfort", "eco", "off"] });
+  put("sensor.rad_w", "500", { unit_of_measurement: "W" });
+  const read = (zone) => {
+    const c = card({ zones: [{ shed_entity: "binary_sensor.shed", ...zone }] }, hass);
+    const m = c._model(c._zones()[0]);
+    return [m.heating, !!m.pilotHeat, m.status, m.shedText];
+  };
+  // A radiator without a power sensor glows on comfort: not while suspended. Eco asks for nothing the card reads.
+  assert.deepEqual(read({ pilot_wire: "select.rad" }), [false, false, "Heating requested · suspended · Comfort", undefined]);
+  assert.doesNotMatch(html(card({ pilot_wire: "select.rad", shed_entity: "binary_sensor.shed" }, hass)), /class="bdev[^"]*active|class="bhalo/);
+  put("select.rad", "eco", { options: ["comfort", "eco", "off"] });
+  assert.deepEqual(read({ pilot_wire: "select.rad" }), [false, false, "Eco", undefined]);
+  // One that draws power heats.
+  put("select.rad", "comfort", { options: ["comfort", "eco", "off"] });
+  const metered = { pilot_wire: [{ entity: "select.rad", power: "sensor.rad_w" }] };
+  assert.deepEqual(read(metered), [true, true, "Heating · Comfort · 500", "Supply suspended"]);
+  // A thermostat that asks beside a radiator that draws: both are said.
+  const id = "climate.salon_thermostat";
+  hass.states[id] = { ...hass.states[id], state: "heat", attributes: { ...hass.states[id].attributes, hvac_action: "heating", preset_mode: "none" } };
+  const both = card({ zones: [{ entity: id, shed_entity: "binary_sensor.shed", ...metered }] }, hass);
+  const m = both._model(both._zones()[0]);
+  assert.deepEqual([m.heating, m.suspended, m.status, m.thermoStatus], [true, false, "Heating · Radiator", "Heating requested · suspended"]);
+  put("sensor.rad_w", "0", { unit_of_measurement: "W" });
+  assert.deepEqual(read({ entity: id, ...metered }), [false, false, "Heating requested · suspended", undefined]);
+  // A stove: its fire seen burning, else only asked for.
+  put("sensor.stove", "burning");
+  const stove = { entity: id, illustration: "stove", entities: { stove_status: "sensor.stove" } };
+  assert.deepEqual(read(stove), [true, false, "Burning", "Supply suspended"]);
+  put("sensor.stove", "standby");
+  assert.deepEqual(read(stove).slice(0, 3), [false, false, "Heating requested · suspended"]);
+  // A boiler: its burner.
+  put("binary_sensor.burner", "on");
+  const boiler = { entity: id, illustration: "gas_boiler", entities: { burner: "binary_sensor.burner" } };
+  assert.deepEqual(read(boiler), [true, false, "Heating", "Supply suspended"]);
+  put("binary_sensor.burner", "off");
+  assert.deepEqual(read(boiler).slice(0, 3), [false, false, "Heating requested · suspended"]);
+});
+
+test("shed_entity: not counted among the zones heating, in the list and the overview (#110)", () => {
+  const hass = mockHass();
+  const ids = ["climate.salon_thermostat", "climate.chambre_vanne"];
+  for (const id of ids) hass.states[id] = { ...hass.states[id], state: "heat", attributes: { ...hass.states[id].attributes, hvac_action: "heating" } };
+  hass.states["binary_sensor.shed"] = { entity_id: "binary_sensor.shed", state: "on", attributes: {} };
+  const zones = [{ entity: ids[0], name: "A", shed_entity: "binary_sensor.shed" }, { entity: ids[1], name: "B" }];
+  for (const tag of ["HeatingCard", "HeatingMiniCard", "HeatingOverviewCard"]) {
+    const c = card({ zones }, hass, hc[tag]);
+    const models = c._zones().map((z) => c._model(z));
+    assert.deepEqual(models.map((m) => m.heating), [false, true], tag);
+    assert.match(c._summary(models).sub, /\b1\b/);
+    assert.match(html(c), /Heating requested · suspended/, tag);
+  }
+  // The compact tiles, which hide the status, say it too.
+  const c = card({ zones, compact: true }, hass, hc.HeatingOverviewCard);
+  assert.match(html(c), /tline notice">.*?Heating requested · suspended/);
+});
+
+test("shed_entity: in the zones of the visual editor, kept when it writes the config (#110)", () => {
+  for (const Editor of [hc.HeatingCardEditor, hc.HeatingMiniCardEditor]) {
+    const e = new Editor();
+    e._hass = mockHass();
+    e._config = { zones: [{ entity: "climate.salon_thermostat", shed_entity: "binary_sensor.shed" }] };
+    assert.ok(e._schema().find((s) => s.name === "zone_0").schema.some((s) => s.name === "shed_entity"));
+    assert.equal(e._data().zone_0.shed_entity, "binary_sensor.shed");
+  }
+});
