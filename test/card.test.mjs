@@ -1886,3 +1886,89 @@ test("shed_entity: in the zones of the visual editor, kept when it writes the co
     assert.equal(e._data().zone_0.shed_entity, "binary_sensor.shed");
   }
 });
+
+test("power_entity: the zone's own meter says whether it heats, while its reading is recent (#113)", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const hass = mockHass();
+  const Card = load().HeatingCard;
+  const id = "climate.salon_thermostat";
+  const on = (entity_id, state, attributes = {}, min = 0) => (hass.states[entity_id] = { entity_id, state, attributes, last_updated: new Date(Date.now() - min * 60000 - 1000).toISOString() });
+  const asks = (hvac_action) => (hass.states[id] = { ...hass.states[id], state: "heat", attributes: { ...hass.states[id].attributes, temperature: 21, current_temperature: 18, preset_mode: "none", hvac_action } });
+  const draws = (w, min, unit = "W") => on("sensor.zone_power", String(w), { unit_of_measurement: unit }, min);
+  const zone = { entity: id, power_entity: "sensor.zone_power", power_threshold: 50, power_max_age: 300 };
+  const read = (config = {}) => {
+    const c = card({ ...zone, ...config }, hass, Card);
+    const m = c._model(c._zones()[0]);
+    return [m.heating, m.status];
+  };
+  asks("idle");
+  draws(1500, 1);
+  assert.deepEqual(read(), [true, "Heating"]);
+  draws(1.5, 1, "kW");
+  assert.deepEqual(read(), [true, "Heating"], "kW");
+  assert.deepEqual(read({ power_entity: undefined }), [false, "Idle"], "opt-in");
+  // Shed, and heating all the same: both are said
+  on("binary_sensor.shed", "on");
+  asks("heating");
+  assert.deepEqual(read({ shed_entity: "binary_sensor.shed" }), [true, "Heating"]);
+  assert.match(html(card({ ...zone, shed_entity: "binary_sensor.shed" }, hass, Card)), /Supply suspended/);
+  // A recent 0 W: it does not heat, whatever it asks for; shed, it still says so
+  draws(0, 1);
+  assert.deepEqual(read(), [false, "Idle"]);
+  assert.deepEqual(read({ shed_entity: "binary_sensor.shed" }), [false, "Heating requested · suspended"]);
+  // Too old, it says neither one nor the other, and shows its age
+  draws(0, 12);
+  assert.deepEqual(read(), [true, "Heating"]);
+  asks("idle");
+  draws(1500, 12);
+  assert.deepEqual(read(), [false, "Idle"]);
+  const c = card(zone, hass, Card);
+  assert.match(html(c), /1,?500 W · 12 min ago/);
+  assert.ok(c._nextOverride > Date.now(), "drawn again as it ages");
+  assert.deepEqual(read({ power_max_age: undefined }), [true, "Heating"], "no maximum age");
+  on("sensor.zone_power", "unavailable");
+  assert.deepEqual(read(), [false, "Idle"]);
+  assert.deepEqual(plain(c.calls), []);
+});
+
+test("power_entity: a pilot wire zone suspended, a boiler that fires, a zone airing (#113)", () => {
+  const hass = mockHass();
+  const put = (entity_id, state, attributes = {}) => (hass.states[entity_id] = { entity_id, state, attributes });
+  const read = (config) => {
+    const c = card({ power_entity: "sensor.zone_power", ...config }, hass);
+    return c._model(c._zones()[0]);
+  };
+  put("sensor.zone_power", "0", { unit_of_measurement: "W" });
+  put("binary_sensor.shed", "on");
+  put("select.wire", "comfort", { options: ["comfort", "eco", "off"] });
+  const wire = read({ pilot_wire: ["select.wire"], shed_entity: "binary_sensor.shed" });
+  assert.equal(wire.suspended, true);
+  assert.equal(wire.pilotHeat, false);
+  assert.equal(read({ pilot_wire: ["select.wire"] }).pilotHeat, false);
+  // Its window open, a recent 0 W leaves no doubt: idle, not airing
+  put("climate.room", "heat", { temperature: 21, current_temperature: 18, hvac_modes: ["off", "heat"] });
+  put("binary_sensor.win", "on");
+  const room = { entity: "climate.room", window: "binary_sensor.win", airing_first: true };
+  assert.equal(read({ ...room, power_entity: undefined }).airing, true);
+  assert.equal(read(room).airing, false);
+  assert.equal(read(room).status, "Idle");
+  // What the burner says is not undone by an electricity meter
+  put("binary_sensor.burner", "on");
+  const boiler = { entity: "climate.room", illustration: "gas_boiler", entities: { burner: "binary_sensor.burner" } };
+  const fires = read({ ...boiler, power_entity: undefined });
+  if (fires.boiler?.burner) assert.equal(read(boiler).heating, true);
+  else assert.fail("the burner is not read");
+});
+
+test("window: a contact set by hand that does not read is to check (#114)", () => {
+  const hass = mockHass();
+  const config = { entity: "climate.salon_thermostat", window: "binary_sensor.my_window" };
+  const show = (state, over = {}) => {
+    hass.states["binary_sensor.my_window"] = { entity_id: "binary_sensor.my_window", state, attributes: {} };
+    return html(card({ ...config, ...over }, hass));
+  };
+  for (const state of ["unknown", "unavailable"]) assert.match(show(state), /Window to check/, state);
+  for (const state of ["on", "off"]) assert.doesNotMatch(show(state), /Window to check/, state);
+  assert.doesNotMatch(show("unknown", { show_alerts: false }), /Window to check/);
+  assert.doesNotMatch(show("unknown", { window: undefined }), /Window to check/, "nothing set, nothing said");
+});

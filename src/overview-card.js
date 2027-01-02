@@ -230,6 +230,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     const e = m.z.ent;
     const out = [];
     if (this._st(e.window)?.state === "on") out.push(["window", this._t("window_open"), e.window, "window"]);
+    else if (m.windowUnknown) out.push(["help", this._t("window_check"), e.window, "window_check"]);
     const battery = numOf(this._st(e.battery));
     if (battery != null && battery <= BATTERY_LOW && !m.batteryAlert) out.push(["battery_low", `${this._t("battery_low")} · ${fmtNum(this._locale(), battery, 0)} %`, e.battery, "battery"]);
     if (m.batteryAlert) out.push(["battery_low", m.batteryAlert.text, m.batteryAlert.entity, "battery", m.batteryAlert.title]);
@@ -424,6 +425,7 @@ export class HeatingOverviewCard extends HeatingMiniCard {
     const counts = [];
     for (const [kind, icon, key] of [
       ["window", "window", "window_open"],
+      ["window_check", "help", "window_check"],
       ["battery", "battery_low", "battery_low"],
       ["offline", "offline", "offline"],
     ]) {

@@ -339,6 +339,9 @@ The `zones` option works on the overview too: its zones are then the ones shown,
 | `target_entity` | — | An external regulation's comfort target: an `input_number` (or a `number`) shown as the zone's target and set by − / +, its own bounds and step; the thermostat's setpoint is then never shown nor sent (see [External regulation](#external-regulation)) |
 | `heating_entity` | — | The zone's heat demand from an external regulation: a `binary_sensor`, `input_boolean` or `switch` (on), or a sensor reading `heating` / `true` / `1`; the zone heats (and reads *Heating* / *Idle*) from it instead of the thermostat |
 | `shed_entity` | — | Load shedding: a `binary_sensor`, `input_boolean`, `switch` or `schedule` that is `on` while the zone's supply is suspended (see [Load shedding](#load-shedding)). Unavailable, unknown or missing, nothing changes. Nothing is sent because of it |
+| `power_entity` | — | A power sensor on the zone's heating circuit: what it measures says whether the zone heats (see [A zone's own power meter](#a-zones-own-power-meter)) |
+| `power_threshold` | the card's | Power (W) above which `power_entity` says the zone heats |
+| `power_max_age` | — | Seconds after which a reading of `power_entity` says nothing. Without it, a reading never gets too old |
 | `hide_controls` | — | Controls not shown for this zone (on the card itself too, for every zone): `power`, `modes`, `presets`, `target`, `timer`, `options`, `schedule` |
 | `info` | — | More readings of the zone as chips: entity ids or `{ entity, name }` (a radiator's own temperature, its technical setpoint, a sensor's battery…) (YAML only) |
 | `switch_on` / `switch_off` | `comfort` / `off` | The orders a `switch` relay sends when on and off: `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost`, `off` (e.g. `eco` / `comfort` for a relay with a diode) |
@@ -414,7 +417,22 @@ zones:
 
 While it is on, a zone that asks for heat (from its mode, `hvac_action` or `heating_entity`) reads *Heating requested · suspended*: no flame, no heating color, and not counted among the zones heating. A zone that asks for nothing does not change. With a window open, the *Window open* alert stays beside it. A zone made of pilot wire radiators reads it on a comfort order, when its first radiator has no power sensor.
 
-Heat that is measured stays shown, with *Supply suspended* beside it: a radiator that draws more than `power_threshold`, a stove or a fireplace that burns, a boiler whose burner fires.
+Heat that is measured stays shown, with *Supply suspended* beside it: a zone's own meter (`power_entity`, below) or a radiator that draws more than `power_threshold`, a stove or a fireplace that burns, a boiler whose burner fires.
+
+### A zone's own power meter
+
+`power_entity` is a power sensor on the zone's heating circuit. What it measures is believed before what the thermostat says:
+
+```yaml
+type: custom:heating-card
+zones:
+  - entity: climate.bedroom
+    power_entity: sensor.bedroom_heater_power
+    power_threshold: 50     # W, above it the zone heats
+    power_max_age: 300      # seconds, an older reading says nothing
+```
+
+Above the threshold the zone heats and counts in the overview, its supply said suspended or not; below it, the zone does not heat, whatever it asks for. A reading older than `power_max_age` confirms nothing, neither heating nor its absence: the thermostat says it again, and the reading shows with its age (*1500 W · 12 min ago*). Home Assistant dates a reading from its last change: with a sensor whose value may stay the same for long, set a longer `power_max_age`. No command is ever sent.
 
 ## Screenshots
 

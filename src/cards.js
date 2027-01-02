@@ -557,7 +557,7 @@ export class HeatingCard extends HTMLElement {
 
   // Every entity the card shows, for the render signature.
   _ids(zones) {
-    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || []), z.target_entity, z.override_until, z.override_active, z.scheduled_temperature, z.preheating_active, z.heating_entity, z.shed_entity, ...listOf(z.info).map((x) => (typeof x === "object" ? x.entity : x))]).filter(Boolean);
+    return zones.flatMap((z) => [z.id, ...Object.values(z.ent), ...(z.watch || NO_WATCH).battery, ...(z.watch || NO_WATCH).connectivity, ...(z.watch || NO_WATCH).devices.flatMap((d) => d.entities), ...z.pilots, ...z.pilots.map((p) => z.pilot_power?.[p]), ...z.pilots.map((p) => z.pilot_energy?.[p]), ...z.switches, z.schedule, ...(z.schedulers || []), z.target_entity, z.override_until, z.override_active, z.scheduled_temperature, z.preheating_active, z.heating_entity, z.shed_entity, z.power_entity, ...listOf(z.info).map((x) => (typeof x === "object" ? x.entity : x))]).filter(Boolean);
   }
 
   // ── Render loop: only when something shown changed (Home Assistant replaces a state object when it changes) ──
@@ -690,6 +690,27 @@ export class HeatingCard extends HTMLElement {
     return { entity: z.target_entity, value, min: Number(a.min ?? 7), max: Number(a.max ?? 35), step: Number(a.step) || (this._unit() === "°F" ? 1 : 0.5) };
   }
 
+  // `power_entity` (#113): what the zone's own meter says. { on, text, id }, `on` null when it says nothing for now: the
+  // sensor does not read, or its reading is older than `power_max_age` (then told with its age, `old`).
+  _zonePower(z) {
+    const st = z.power_entity ? this._st(z.power_entity) : null;
+    const w = numOf(st);
+    if (w == null) return null;
+    const unit = st.attributes.unit_of_measurement || "W";
+    const watts = w * ({ kW: 1000, MW: 1e6, mW: 1e-3 }[unit] ?? 1);
+    const text = `${fmtNum(this._locale(), w, 1)} ${unit}`;
+    const max = Number(z.power_max_age) * 1000;
+    const at = Date.parse(st.last_reported || st.last_updated || st.last_changed);
+    if (max > 0 && Number.isFinite(at)) {
+      const age = Date.now() - at;
+      // Drawn again when the reading gets too old, then as its age goes on
+      const next = age > max ? Date.now() + 60000 : at + max + 1000;
+      this._nextOverride = Math.min(this._nextOverride ?? next, next);
+      if (age > max) return { on: null, old: true, id: z.power_entity, text: this._t("power_old", { p: text, time: this._minutes(Math.max(1, Math.round(age / 60000))) }) };
+    }
+    return { on: watts > Number(z.power_threshold ?? this._config.power_threshold ?? 5), id: z.power_entity, text };
+  }
+
   _model(z) {
     const m = { z, chips: [], online: true };
     const c = this._config;
@@ -767,6 +788,15 @@ export class HeatingCard extends HTMLElement {
       // Its supply suspended, a zone that asks for heat does not get it; a fire or a burner seen lit does heat.
       m.suspended = shed && m.heating && fromDevice !== true;
       if (m.airing || m.suspended) m.heating = false;
+      // A dedicated meter says it, whatever is asked for (#113): it draws power, it heats, its supply said suspended or not;
+      // it draws none, it does not, unless a fire or a burner is seen lit. An old reading says neither.
+      m.power = this._zonePower(z);
+      const read = m.online ? (m.power?.on ?? null) : null;
+      const measured = read === false && m.heating && fromDevice === true ? null : read;
+      if (measured) m.suspended = false;
+      if (measured !== null) m.airing = false;
+      const contradicts = measured !== null && measured !== m.heating;
+      if (contradicts) m.heating = measured;
       if (m.stove && !phase) m.stove.phase = !m.on ? "off" : m.heating ? "burning" : "standby";
       m.preset = m.on && a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : "";
       m.boost = presetKey(m.preset) === "boost";
@@ -778,7 +808,7 @@ export class HeatingCard extends HTMLElement {
       m.vtherm = this._hass.entities?.[z.id]?.platform === "versatile_thermostat" && !!this._hass.services?.versatile_thermostat?.set_timed_preset;
       const tp = a.timed_preset_manager ?? a.specific_states?.timed_preset_manager;
       m.timed = m.vtherm && tp?.is_active ? { preset: tp.preset, left: Number(tp.remaining_time_min) || 0, back: tp.original_preset } : null;
-      m.color = !m.online || !m.on || m.suspended ? IDLE : m.boost && m.heating ? BOOST : m.heating ? HEAT : MODE_COLORS[m.paused ? "heat" : m.mode] || HEAT;
+      m.color = !m.online || (!m.on && !measured) || m.suspended ? IDLE : m.boost && m.heating ? BOOST : m.heating ? HEAT : MODE_COLORS[m.paused ? "heat" : m.mode] || HEAT;
       m.status = !m.online
         ? this._t("st_unavailable")
         : !m.on
@@ -792,6 +822,7 @@ export class HeatingCard extends HTMLElement {
               this._actionLabel(z.id, action === "off" ? (m.heating ? "heating" : "idle") : action)
             : this._t(m.heating ? "st_heating" : "st_idle");
       if (demand && !unavailable(demand) && m.online && m.on && !m.paused) m.status = this._t(m.heating ? "st_heating" : "st_idle");
+      if (contradicts) m.status = this._t(measured ? "st_heating" : "st_idle");
       if (m.airing) m.status = this._t("st_airing");
       if (m.suspended) {
         // The window's own alert says that it is open; without the alerts, the status does.
@@ -862,16 +893,20 @@ export class HeatingCard extends HTMLElement {
       m.on = m.online && mode && mode !== "off";
       // It heats while one of its radiators draws more than `power_threshold`, whatever its order (#51); a radiator
       // without a power sensor never says it heats.
-      m.heating = m.online && z.pilots.some((id) => this._pilotDraws(z, id));
+      // The zone's own meter first (#113), when it has one that reads.
+      m.power = this._zonePower(z);
+      const measured = m.online ? (m.power?.on ?? null) : null;
+      m.heating = measured ?? (m.online && z.pilots.some((id) => this._pilotDraws(z, id)));
       m.cur = num(z.ent.indoor_temp);
       m.curId = z.ent.indoor_temp;
       m.color = m.heating && !m.on ? HEAT : m.online && mode ? PILOT_COLORS[mode] : IDLE;
       m.status = !m.online ? this._t("st_unavailable") : mode ? this._t(`p_${mode}`) : this._fmtState(first);
       if (m.heating) m.status = `${this._t("st_heating")} · ${m.status}`;
       // It glows while it heats: on comfort, or, with the power sensor of its relay, while it draws power.
-      m.pilotHeat = !!(m.on && first && this._pilotHeats(z, first, mode));
+      const glows = !!(m.on && first && this._pilotHeats(z, first, mode));
+      m.pilotHeat = measured ?? glows;
       // Glowing from its comfort order alone, its supply suspended: it does not.
-      m.suspended = shed && m.pilotHeat && !m.heating;
+      m.suspended = shed && glows && !m.heating;
       if (m.suspended) {
         m.pilotHeat = false;
         m.color = IDLE;
@@ -917,6 +952,9 @@ export class HeatingCard extends HTMLElement {
         m.chips.push(this._chip("timer", m.overrideText, "notice"));
       }
     }
+    // A window contact set by hand that does not read is not a closed window (#114)
+    m.windowUnknown = this._windowUnknown(z);
+    if (c.show_alerts && m.windowUnknown) m.chips.push(this._chip("help", this._t("window_check"), "notice", e.window));
     if (c.show_alerts && this._st(e.window)?.state === "on") m.chips.push(this._chip("window", this._t("window_open"), "warn", e.window));
     if (m.airing) m.chips.push(this._chip("help", this._t("heat_unconfirmed"), ""));
     const battery = num(e.battery);
@@ -931,7 +969,8 @@ export class HeatingCard extends HTMLElement {
       if (m.humidity != null) m.chips.push(this._chip("humidity", `${fmtNum(this._locale(), m.humidity, 0)} %`, "", e.humidity || z.id));
       const out = fmt(e.outdoor_temp);
       if (out) m.chips.push(this._chip("outdoor", `${this._t("outdoor")} ${out}`, "", e.outdoor_temp));
-      const power = fmt(e.power);
+      const power = z.power_entity ? "" : fmt(e.power);
+      if (m.power) m.chips.push(this._chip("flash", m.power.text, m.power.old ? "notice" : "", m.power.id));
       if (power && m.on) m.chips.push(this._chip("flash", power, "", e.power));
     }
     // `info`: more readings of the zone as chips (a sensor's battery, a radiator's own temperature, the setpoint in
@@ -959,6 +998,10 @@ export class HeatingCard extends HTMLElement {
     if (!m.online) m.chips.push(this._chip("offline", this._t("offline"), "", this._mainEntity(z)));
     m.alert = m.chips.some((x) => x.includes("chip warn"));
     return m;
+  }
+
+  _windowUnknown(z) {
+    return !!(z.window || z.entities?.window) && unavailable(this._st(z.ent.window));
   }
 
   // The entity whose graph the room temperature opens: its sensor when it is the one shown (set by hand, or the
