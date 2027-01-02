@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- **`power_entity`**, `power_threshold` and `power_max_age` on a zone: its own power meter says whether it heats, before the thermostat, load shedding included. A reading too old says nothing and shows with its age (#113).
+- **Window to check**: a zone whose `window` contact does not read says so, in the zone and in the overview, instead of nothing (#114).
+
 ## 1.32.0 - 2027-01-02
 
 ### Features
